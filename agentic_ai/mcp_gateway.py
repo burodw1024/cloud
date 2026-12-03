@@ -640,44 +640,79 @@ async def _run(config, user, query, allowed_names):
         )
         texts = [item.text for item in result.content if item.type == "text"]
         answer = "\n".join(texts) or json.dumps(raw.get("structuredContent", raw), ensure_ascii=False)
-        if name == "oracle-branch-activity" and not result.isError:
-            report = _branch_activity_presentation(raw, texts)
+        if not result.isError:
+            title, report = _mcp_table_presentation(name, original_tools[name].description, raw, texts)
             if report is not None:
                 raw["structuredContent"] = report
-                answer = "Oracle Branch Activity Report"
-                if report.get("branch_code"):
-                    answer += f" — Branch {report['branch_code']}"
+                answer = title
         return {"ok": not result.isError, "tool": name, "plan": plan,
                 "tool_executed": True, "answer": answer, "raw": raw,
                 **({"code": "tool_error", "http_status": 502} if result.isError else {})}
 
 
-def _branch_activity_presentation(raw, texts):
+def _mcp_table_presentation(name, description, raw, texts):
+    oracle_activity = name == "oracle-branch-activity"
+    table_requested = any(
+        line.strip().casefold() == "presentation: table"
+        for line in (description or "").splitlines()
+    )
+    if not oracle_activity and not table_requested:
+        return None, None
+
     report = raw.get("structuredContent")
     if report is None and len(texts) == 1:
         try:
             report = json.loads(texts[0])
         except json.JSONDecodeError:
-            return None
+            return None, None
+    if not isinstance(report, dict) or not report or report.get("isError") or report.get("error"):
+        return None, None
+    if report.get("success") is False:
+        return None, None
 
-    metrics = {
-        "loanpaid_total": "মোট loan payment",
-        "intpaid_total": "মোট interest payment",
-        "deposit_total": "মোট deposit",
-        "withdrawal_total": "মোট withdrawal",
-        "loan_row_count": "Loan entry count",
-        "saving_row_count": "Savings entry count",
-        "invalid_amount_count": "Invalid amount count",
-    }
-    if not isinstance(report, dict) or not metrics.keys() <= report.keys():
-        return None
+    title = "Report returned."
+    if oracle_activity:
+        title = "Oracle Branch Activity Report"
+        if report.get("branch_code"):
+            title += f" — Branch {report['branch_code']}"
 
-    return {
+    if "columns" in report or "rows" in report:
+        columns = report.get("columns")
+        rows = report.get("rows")
+        if (
+            isinstance(columns, list) and columns
+            and all(isinstance(column, str) and column for column in columns)
+            and len(set(columns)) == len(columns)
+            and isinstance(rows, list)
+            and all(isinstance(row, dict) and all(column in row for column in columns) for row in rows)
+        ):
+            return title, report
+        return None, None
+
+    if oracle_activity:
+        labels = {
+            "loanpaid_total": "মোট loan payment",
+            "intpaid_total": "মোট interest payment",
+            "deposit_total": "মোট deposit",
+            "withdrawal_total": "মোট withdrawal",
+            "loan_row_count": "Loan entry count",
+            "saving_row_count": "Savings entry count",
+            "invalid_amount_count": "Invalid amount count",
+        }
+        if not labels.keys() <= report.keys():
+            return None, None
+    else:
+        labels = {key: key.replace("_", " ") for key in report}
+
+    if not all(report[key] is None or isinstance(report[key], (str, int, float, bool)) for key in labels):
+        return None, None
+
+    return title, {
         **report,
         "columns": ["বিবরণ", "মান"],
         "rows": [
             {"বিবরণ": label, "মান": report[key]}
-            for key, label in metrics.items()
+            for key, label in labels.items()
         ],
     }
 

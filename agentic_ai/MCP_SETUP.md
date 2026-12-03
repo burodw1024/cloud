@@ -14,6 +14,27 @@ requires staff access plus permission to add/change Agent Tools and change Syste
 Settings. Ordinary signed-in users can use the question page; run history is at
 `/agentic/dashboard/` and requires the relevant view permissions.
 
+## Show a ContextForge tool result as a table
+
+Add the following on its own line in the tool's **Description** in ContextForge:
+
+```text
+Presentation: table
+```
+
+Keep the output schema aligned with the actual response. A flat JSON object with
+scalar or null values is displayed as a field/value table. To control columns
+and row layout, return an object with `columns` (a list of string field names)
+and `rows` (a list of objects keyed by those names). The gateway accepts either
+MCP structured content or a single JSON text result. Null values display as
+**Not provided**. Nested JSON that does not match either format keeps its
+ordinary presentation.
+
+Refresh the tool listing in Django after a ContextForge change if the previously
+discovered metadata is still in use. New tools still need to be enabled for the
+appropriate roles. The Oracle branch activity tool uses its existing report
+labels and displays as a table without the description line.
+
 ## What selects the tool
 
 For `/agentic/api/query/` (and the query form on `/agentic/`), when MCP mode is
