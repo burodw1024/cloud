@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from copy import deepcopy
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -104,6 +105,34 @@ class SavingsScopeTests(TestCase):
             if change == 'row': data['data'][0]['branch_code'] = '9999'
             with self.subTest(change=change), self.assertRaises(LoanAccessDenied):
                 validate_response({'structuredContent': data}, access)
+
+    def test_oracle_branch_activity_requires_and_confirms_the_assigned_scope(self):
+        args = {'branch_code': '0253', 'from_date': '2026-11-01', 'to_date_exclusive': '2026-12-01'}
+        tool = Tool(name='oracle-branch-activity', inputSchema={
+            'type': 'object', 'additionalProperties': False,
+            'properties': {key: {'type': 'string'} for key in args}, 'required': list(args),
+        })
+        self.assertTrue(tool_supported(tool))
+        self.assertFalse(tool_supported(tool.model_copy(update={'name': 'another-oracle-tool'})))
+        access = grant(snapshot(self.user), tool.name, args, tool)
+        self.assertEqual(access.query, args)
+        self.assertEqual(access.branches, ['0253'])
+        for changes in ({'branch_code': '9999'}, {'from_date': '2026-11-31'}):
+            with self.assertRaises(LoanAccessDenied):
+                grant(snapshot(self.user), tool.name, {**args, **changes}, tool)
+        missing_branch = {key: value for key, value in args.items() if key != 'branch_code'}
+        with self.assertRaises(LoanAccessDenied):
+            grant(snapshot(self.user), tool.name, missing_branch, tool)
+        data = {**args, 'loan_row_count': 0, 'saving_row_count': 1, 'invalid_amount_count': 0,
+                'loanpaid_total': None, 'intpaid_total': None, 'deposit_total': 20, 'withdrawal_total': 0}
+        validate_response({'structuredContent': data}, access)
+        validate_response({'content': [{'type': 'text', 'text': json.dumps(data)}]}, access)
+        for changes in ({'branch_code': '9999'}, {'to_date_exclusive': '2026-12-02'},
+                        {'loan_access_token': 'unexpected'}, {'deposit_total': 'invalid'}):
+            with self.assertRaises(LoanAccessDenied):
+                validate_response({'structuredContent': {**data, **changes}}, access)
+        with self.assertRaises(LoanAccessDenied):
+            validate_response({'isError': True, 'structuredContent': data}, access)
 
     def test_schema_without_branch_filter_is_not_supported(self):
         schema = deepcopy(SCHEMA)
