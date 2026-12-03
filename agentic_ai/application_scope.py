@@ -4,9 +4,15 @@ The application derives the scope from its database, never model/user input.
 NiFi receives either the application branch list or a checked native branch_code.
 The backend must apply that filter before aggregation and ranking.
 """
+import json
+import math
 from dataclasses import dataclass
 
 SCOPE_FIELD = 'app_branch_codes'
+ORACLE_ACTIVITY_TOOL = 'oracle-branch-activity'
+ORACLE_ACTIVITY_FILTERS = {'branch_code', 'from_date', 'to_date_exclusive'}
+ORACLE_ACTIVITY_COUNTS = {'loan_row_count', 'saving_row_count', 'invalid_amount_count'}
+ORACLE_ACTIVITY_TOTALS = {'loanpaid_total', 'intpaid_total', 'deposit_total', 'withdrawal_total'}
 
 
 @dataclass
@@ -33,9 +39,20 @@ def savings_schema_supported(tool):
             and 'loan_access_token' not in schema.get('required', []))
 
 
+def oracle_activity_schema_supported(tool):
+    schema = tool.inputSchema
+    props = schema.get('properties', {})
+    return (tool.name == ORACLE_ACTIVITY_TOOL
+            and schema.get('type') == 'object'
+            and schema.get('additionalProperties') is False
+            and props.keys() == ORACLE_ACTIVITY_FILTERS
+            and set(schema.get('required', [])) == ORACLE_ACTIVITY_FILTERS
+            and all(props[key].get('type') == 'string' for key in ORACLE_ACTIVITY_FILTERS))
+
+
 def tool_supported(tool):
     from .native_loan_query import supports_native_query
-    return (savings_schema_supported(tool)
+    return (oracle_activity_schema_supported(tool) or savings_schema_supported(tool)
             or schema_supported(tool.inputSchema) and supports_native_query(tool, {tool.name}))
 
 
@@ -56,6 +73,7 @@ def grant(access, name, arguments, tool, backend_arguments=None):
     from .loan_access import LoanAccessDenied, LoanAccessUnavailable
     from .loan_scope_backend import canonical
     savings = savings_schema_supported(tool)
+    oracle_activity = oracle_activity_schema_supported(tool)
     if not tool_supported(tool):
         raise LoanAccessUnavailable('Application-managed reporting requires a supported native loan or savings contract with an exact branch_code filter, without a required loan_access_token.')
     query = dict(arguments if backend_arguments is None else backend_arguments)
@@ -63,7 +81,7 @@ def grant(access, name, arguments, tool, backend_arguments=None):
         raise LoanAccessDenied('Application-managed query parameters changed before authorization.')
     if any(k in query for k in ('branchCode', 'zoneCode', 'zoneName')):
         raise LoanAccessDenied('Use the native branch_code and zone_code fields.')
-    if savings:
+    if savings or oracle_activity:
         from datetime import date
         from jsonschema import ValidationError
         from .mcp_gateway import _validator
@@ -74,7 +92,11 @@ def grant(access, name, arguments, tool, backend_arguments=None):
                     or not 0 < (end - start).days <= 366):
                 raise ValueError
         except (ValueError, TypeError, KeyError, ValidationError) as exc:
-            raise LoanAccessDenied('Use a supported savings operation and an ISO date range of 1 to 366 days.') from exc
+            message = ('Use an exact branch code and an ISO date range of 1 to 366 days.'
+                       if oracle_activity else 'Use a supported savings operation and an ISO date range of 1 to 366 days.')
+            raise LoanAccessDenied(message) from exc
+        if oracle_activity and not query['branch_code']:
+            raise LoanAccessDenied('Choose one permitted branch for this report.')
     rows = access['directory']
     if query.get('zone_code'):
         rows = [row for row in rows if row['zone__code'] == query['zone_code']]
@@ -92,12 +114,35 @@ def grant(access, name, arguments, tool, backend_arguments=None):
         query['branch_code'] = branches[0]
     return ApplicationLoanGrant({'subject': access['subject'], 'version': access['version'],
         'mode': 'APP', 'tool': name, 'branches': branches}, branches, query, native_branch_filter,
-        'savings' if savings else 'loan')
+        'oracle_activity' if oracle_activity else 'savings' if savings else 'loan')
+
+
+def validate_oracle_activity_response(raw, grant):
+    from .loan_access import LoanAccessDenied
+    data = raw.get('structuredContent')
+    if data is None:
+        texts = [item.get('text') for item in raw.get('content', []) if item.get('type') == 'text']
+        if len(texts) == 1 and isinstance(texts[0], str):
+            data = json.loads(texts[0])
+    fields = ORACLE_ACTIVITY_FILTERS | ORACLE_ACTIVITY_COUNTS | ORACLE_ACTIVITY_TOTALS
+    if (raw.get('isError') or not isinstance(data, dict) or data.keys() != fields
+            or len(grant.branches) != 1 or data['branch_code'] != grant.branches[0]
+            or any(data[key] != grant.query[key] for key in ORACLE_ACTIVITY_FILTERS)):
+        raise LoanAccessDenied('The Oracle response did not confirm the assigned branch and requested dates.')
+    if any(type(data[key]) is not int or data[key] < 0 for key in ORACLE_ACTIVITY_COUNTS):
+        raise LoanAccessDenied('The Oracle response contained invalid report counts.')
+    for key in ORACLE_ACTIVITY_TOTALS:
+        value = data[key]
+        if value is not None and (type(value) not in (int, float)
+                                 or (type(value) is float and not math.isfinite(value))):
+            raise LoanAccessDenied('The Oracle response contained invalid report amounts.')
 
 
 def validate_response(raw, grant):
     from .native_loan_query import _envelope
     from .loan_access import LoanAccessDenied
+    if grant.report_kind == 'oracle_activity':
+        return validate_oracle_activity_response(raw, grant)
     data = _envelope(raw)
     scope = data.get('scope')
     if (data.get('success') is not True or not isinstance(scope, dict)
