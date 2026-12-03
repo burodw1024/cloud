@@ -640,9 +640,46 @@ async def _run(config, user, query, allowed_names):
         )
         texts = [item.text for item in result.content if item.type == "text"]
         answer = "\n".join(texts) or json.dumps(raw.get("structuredContent", raw), ensure_ascii=False)
+        if name == "oracle-branch-activity" and not result.isError:
+            report = _branch_activity_presentation(raw, texts)
+            if report is not None:
+                raw["structuredContent"] = report
+                answer = "Oracle Branch Activity Report"
+                if report.get("branch_code"):
+                    answer += f" — Branch {report['branch_code']}"
         return {"ok": not result.isError, "tool": name, "plan": plan,
                 "tool_executed": True, "answer": answer, "raw": raw,
                 **({"code": "tool_error", "http_status": 502} if result.isError else {})}
+
+
+def _branch_activity_presentation(raw, texts):
+    report = raw.get("structuredContent")
+    if report is None and len(texts) == 1:
+        try:
+            report = json.loads(texts[0])
+        except json.JSONDecodeError:
+            return None
+
+    metrics = {
+        "loanpaid_total": "মোট loan payment",
+        "intpaid_total": "মোট interest payment",
+        "deposit_total": "মোট deposit",
+        "withdrawal_total": "মোট withdrawal",
+        "loan_row_count": "Loan entry count",
+        "saving_row_count": "Savings entry count",
+        "invalid_amount_count": "Invalid amount count",
+    }
+    if not isinstance(report, dict) or not metrics.keys() <= report.keys():
+        return None
+
+    return {
+        **report,
+        "columns": ["বিবরণ", "মান"],
+        "rows": [
+            {"বিবরণ": label, "মান": report[key]}
+            for key, label in metrics.items()
+        ],
+    }
 
 
 async def _bounded_run(config, user, query, allowed):
