@@ -214,6 +214,38 @@ class StudioTests(TestCase):
         publish.assert_called_once()
 
     @patch('agentic_ai.api.execute_query')
+    def test_oracle_activity_creates_an_authorized_dashboard_snapshot(self, execute):
+        from agentic_ai.api import _can_replay_result
+        tool = AgentTool.objects.create(name='oracle-branch-activity', allowed_roles=['admin'])
+        totals = {'loanpaid_total': None, 'intpaid_total': None, 'deposit_total': 450947,
+                  'withdrawal_total': 176800, 'loan_row_count': 0, 'saving_row_count': 1122,
+                  'invalid_amount_count': 0}
+        display_rows = [{'বিবরণ': key, 'মান': value} for key, value in totals.items()]
+        execute.return_value = {
+            'ok': True, 'tool': tool.name, 'plan': {'intent': 'mcp_tool_call'},
+            'raw': {'structuredContent': {
+                **totals, 'columns': ['বিবরণ', 'মান'], 'rows': display_rows,
+                'internal_note': 'must not enter the snapshot',
+            }},
+        }
+
+        with patch.object(studio, '_can_replay_result', wraps=_can_replay_result):
+            result = self.client.post('/agentic/api/query/', {'message': 'Oracle branch activity'}).json()
+            self.assertEqual(result['raw']['structuredContent']['rows'], display_rows)
+            token = result['summary_token']
+            saved = cache.get('agentic:summary:' + token)
+            self.assertEqual(saved['report']['rows'], [totals])
+            self.assertNotIn('must not enter the snapshot', json.dumps(saved))
+            request = {'action': 'preview', 'title': 'Oracle branch activity',
+                       'report_token': token, 'template': 'table'}
+            reply = self.post(request)
+            self.assertEqual(reply.status_code, 200, reply.content)
+
+            tool.is_active = False
+            tool.save(update_fields=['is_active'])
+            self.assertEqual(self.post(request).status_code, 403)
+
+    @patch('agentic_ai.api.execute_query')
     @patch.object(studio, 'publish')
     def test_training_locations_support_guided_preview_and_private_publish(self, publish, execute):
         from agentic_ai.api import _can_replay_result
