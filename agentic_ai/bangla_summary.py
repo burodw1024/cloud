@@ -1,6 +1,7 @@
 """On-demand Bangla analysis of server-held, already authorized report projections."""
 import asyncio
 import logging
+import math
 import json
 import re
 import secrets
@@ -21,6 +22,11 @@ logger = logging.getLogger(__name__)
 TTL = 1800
 TRAINING_LOCATION_TOOL = "find-buro-training-locations"
 TRAINING_LOCATION_COLUMNS = ("Location", "Latitude", "Longitude")
+ORACLE_BRANCH_ACTIVITY_TOOL = "oracle-branch-activity"
+ORACLE_BRANCH_ACTIVITY_COLUMNS = (
+    "loanpaid_total", "intpaid_total", "deposit_total", "withdrawal_total",
+    "loan_row_count", "saving_row_count", "invalid_amount_count",
+)
 SAFE_COLUMNS = {
     'RANK', 'RANK_NO', 'BRANCHCODE', 'ZONECODE', 'AREACODE', 'DIVISIONCODE',
     'PRODUCTNAME', 'ENTITY_CODE', 'LOAN_COUNT', 'DUEAMOUNT', 'OUTSTANDINGP',
@@ -105,6 +111,19 @@ def remember_report(user, result):
             or not isinstance(report.get('rows'), list) or not report['rows']):
         return result
     allowed_columns = TRAINING_LOCATION_COLUMNS if training_locations else SAFE_COLUMNS
+    if (result['tool'] == ORACLE_BRANCH_ACTIVITY_TOOL
+            and result.get('plan', {}).get('intent') == 'mcp_tool_call'):
+        totals = {key: report.get(key) for key in ORACLE_BRANCH_ACTIVITY_COLUMNS}
+        if not totals.keys() <= report.keys() or any(
+            value is not None and (
+                type(value) not in (int, float)
+                or (type(value) is float and not math.isfinite(value))
+            )
+            for value in totals.values()
+        ):
+            return result
+        report = {'columns': list(totals), 'rows': [totals], 'row_count': 1}
+        allowed_columns = ORACLE_BRANCH_ACTIVITY_COLUMNS
     columns = [c for c in report.get('columns', []) if c in allowed_columns]
     if report.get('level') in {'MEMBER', 'EMPLOYEE'}:
         columns = [c for c in columns if c != 'ENTITY_CODE']
