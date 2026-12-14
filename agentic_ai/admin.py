@@ -88,3 +88,99 @@ class AgentApprovalRequestAdmin(admin.ModelAdmin):
     search_fields = ("tool_name", "action_type")
     list_filter = ("status", "tool_name")
     readonly_fields = ("created_at", "updated_at")
+
+
+from .models import (SemanticDataset, SemanticColumn, SemanticParameter,
+                     SemanticMetric, SemanticSynonym, SemanticExample)
+
+
+class ParameterInline(admin.TabularInline):
+    model = SemanticParameter
+    extra = 0
+
+
+class ColumnInline(admin.TabularInline):
+    model = SemanticColumn
+    extra = 0
+
+
+class MetricInline(admin.TabularInline):
+    model = SemanticMetric
+    extra = 0
+
+
+class SynonymInline(admin.TabularInline):
+    model = SemanticSynonym
+    extra = 0
+
+
+class ExampleInline(admin.TabularInline):
+    model = SemanticExample
+    extra = 0
+
+
+@admin.register(SemanticDataset)
+class SemanticDatasetAdmin(admin.ModelAdmin):
+    list_display = ('title', 'tool', 'grain', 'active')
+    list_filter = ('active',)
+    inlines = [ParameterInline, ColumnInline, MetricInline, SynonymInline, ExampleInline]
+    actions = ['oracle_preset', 'discover']
+    change_list_template = 'admin/agentic_ai/semanticdataset/change_list.html'
+    search_fields = ('title', 'tool__name')
+    list_select_related = ('tool',)
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('tool',) if obj else ()
+
+    def has_configure_permission(self, request):
+        return request.user.is_superuser
+
+    @admin.action(description='Load Oracle branch activity defaults', permissions=['configure'])
+    def oracle_preset(self, request, queryset):
+        from django.db import transaction
+        from .semantic import configure_oracle
+        with transaction.atomic():
+            drafts = queryset.filter(active=False, tool__name='oracle-branch-activity')
+            for draft in drafts:
+                configure_oracle(draft)
+            self.message_user(request, f'Configured {len(drafts)} inactive Oracle datasets.')
+
+    @admin.action(description='Discover MCP fields for inactive datasets', permissions=['configure'])
+    def discover(self, request, queryset):
+        from asgiref.sync import async_to_sync
+        from django.core.exceptions import ValidationError
+        from django.core.validators import validate_slug
+        from django.db import transaction
+        from .mcp_gateway import discover_gateway, load_gateway_config
+        from .application_scope import SCOPE_FIELD
+        from .loan_access import strip_server_authorization
+        drafts = {d.tool.name: d for d in queryset.filter(active=False).select_related('tool')}
+        if not drafts:
+            self.message_user(request, 'Select inactive datasets.', level='warning')
+            return
+        try:
+            tools = async_to_sync(discover_gateway)(load_gateway_config())
+        except Exception:
+            self.message_user(request, 'MCP discovery failed. Check gateway connectivity.', level='error')
+            return
+        count = 0
+        with transaction.atomic():
+            for tool in strip_server_authorization([t for t in tools if t.name in drafts]):
+                dataset = drafts[tool.name]
+                for schema, manager, defaults in [
+                    (tool.inputSchema, dataset.semanticparameter_set, {'source': 'filter'}),
+                    (getattr(tool, 'outputSchema', None), dataset.semanticcolumn_set, {'kind': 'dimension'}),
+                ]:
+                    for key, spec in (schema or {}).get('properties', {}).items():
+                        if key == SCOPE_FIELD or len(key) > 100 or not isinstance(spec, dict):
+                            continue
+                        try:
+                            validate_slug(key)
+                        except ValidationError:
+                            continue
+                        if spec.get('type') in ('array', 'object'):
+                            continue
+                        _, created = manager.get_or_create(
+                            key=key, defaults=dict(defaults, label=key.replace('_', ' ').capitalize()))
+                        count += int(created)
+        self.message_user(request, f'Added {count} fields. Review types and enter missing columns manually.')

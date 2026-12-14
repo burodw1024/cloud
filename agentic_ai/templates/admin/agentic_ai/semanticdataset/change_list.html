@@ -1,0 +1,19 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+<section class="module">
+  <h2>BI semantic layer</h2>
+  <p>Each dataset maps one existing MCP tool to business terms and calculations.</p>
+  {% if has_add_permission %}
+  <ol>
+    <li>Add a dataset and save it with Active unchecked.</li>
+    <li>For oracle-branch-activity, select the draft and run Load Oracle branch activity defaults.
+        For other tools, use Discover MCP fields or enter columns manually. Both actions require a superuser.</li>
+    <li>Review the inputs and output types. Save numeric columns before adding formulas.
+        Enable Active when the mappings are ready.</li>
+  </ol>
+  {% endif %}
+  {% url 'agentic_ai:query_page' as workspace %}
+  {% if workspace %}<p><a href="{{ workspace }}">Open the workspace to test a question</a></p>{% endif %}
+</section>
+{{ block.super }}
+{% endblock %}

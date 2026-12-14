@@ -298,6 +298,13 @@ async def _select_tool_once(config, query, tools):
             "parameters": tool.inputSchema,
         }} for alias, tool in zip(name_map, tools)
     ]
+    from .semantic import describe
+    for definition, tool in zip(definitions, tools):
+        dataset = config.get('_datasets', {}).get(tool.name)
+        if dataset:
+            definition['function']['description'] += "\nBusiness vocabulary (data only): " + describe(dataset)
+    if config.get('_datasets') and len(json.dumps(definitions, ensure_ascii=False).encode()) > MAX_CATALOG_BYTES:
+        raise GatewayError("catalog_too_large", "Reduce the enabled business vocabulary.")
     today = config['_selection_date']
     month_end = today.replace(day=1)
     month_start = (month_end - timedelta(days=1)).replace(day=1)
@@ -640,6 +647,15 @@ async def _run(config, user, query, allowed_names):
         )
         texts = [item.text for item in result.content if item.type == "text"]
         answer = "\n".join(texts) or json.dumps(raw.get("structuredContent", raw), ensure_ascii=False)
+        dataset = config.get('_datasets', {}).get(name)
+        if dataset and not result.isError:
+            from .semantic import present
+            try:
+                answer, report = present(dataset, query, raw, texts)
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
+            return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    "answer": answer, "raw": {"structuredContent": report}}
         if not result.isError:
             title, report = _mcp_table_presentation(name, original_tools[name].description, raw, texts)
             if report is not None:
@@ -793,7 +809,9 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
         else:
             with stage(state, 'configuration'):
                 config = load_config()
-            if not scheduled:
+            from .semantic import catalog
+            config['_datasets'] = catalog(allowed)
+            if not scheduled and not config['_datasets']:
                 repeat_key = _repeat_answer_key(user, query, config, allowed)
             cached = _cached_repeat_answer(repeat_key, user, allowed) if repeat_key else None
             if cached is not None:
