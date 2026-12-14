@@ -37,6 +37,11 @@
           <li><a href="{{ url }}">{{ label }} <span aria-hidden="true">↗</span></a></li>
         {% endfor %}
         {% if user.is_staff %}<li><a href="{% url 'admin:index' %}">Administration</a></li>{% endif %}
+        {% if user.is_staff %}
+          {% if perms.agentic_ai.view_semanticdataset or perms.agentic_ai.change_semanticdataset %}
+            <li><a href="{% url 'admin:agentic_ai_semanticdataset_changelist' %}">BI semantic layer</a></li>
+          {% endif %}
+        {% endif %}
         {% if user.is_staff and user.username == 'root_123' %}
           <li><a href="{% url 'admin_tools_settings' %}">URL settings</a></li>
         {% endif %}

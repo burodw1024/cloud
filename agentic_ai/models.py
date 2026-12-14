@@ -345,3 +345,70 @@ class ScheduledReport(models.Model):
     class Meta:
         ordering = ['-run_at']
         permissions = [('schedule_report', 'Schedule authorized report requests')]
+
+
+class SemanticDataset(models.Model):
+    tool = models.OneToOneField(AgentTool, on_delete=models.CASCADE)
+    title = models.CharField(max_length=120)
+    grain = models.CharField(max_length=180, help_text="What one result row represents")
+    active = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.title
+
+
+class SemanticField(models.Model):
+    dataset = models.ForeignKey(SemanticDataset, on_delete=models.CASCADE)
+    key = models.SlugField(max_length=100)
+    label = models.CharField(max_length=120)
+    label_bn = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        abstract = True
+        unique_together = [('dataset', 'key')]
+
+    def __str__(self):
+        return self.label
+
+
+class SemanticParameter(SemanticField):
+    source = models.CharField(max_length=12, choices=[
+        ('scope', 'Authorized scope'), ('date', 'Date range'), ('filter', 'Question filter')
+    ])
+
+
+class SemanticColumn(SemanticField):
+    kind = models.CharField(max_length=12, choices=[
+        ('dimension', 'Dimension'), ('amount', 'Amount'), ('count', 'Count'), ('date', 'Date')
+    ])
+
+
+class SemanticMetric(SemanticField):
+    operation = models.CharField(max_length=12, choices=[
+        ('add', 'Add'), ('subtract', 'Subtract'), ('divide', 'Divide'), ('percent', 'Percentage')
+    ])
+    left = models.SlugField(max_length=100, help_text='Numeric output key')
+    right = models.SlugField(max_length=100, help_text='Numeric output key')
+
+    def clean(self):
+        super().clean()
+        if self.dataset_id:
+            numeric = self.dataset.semanticcolumn_set.filter(kind__in=['amount', 'count'])
+            if not {self.left, self.right} <= set(numeric.values_list('key', flat=True)):
+                raise ValidationError('Save both numeric columns before configuring this formula.')
+            if self.dataset.semanticcolumn_set.filter(key=self.key).exists():
+                raise ValidationError('Metric key already used by a column.')
+
+
+class SemanticSynonym(models.Model):
+    dataset = models.ForeignKey(SemanticDataset, on_delete=models.CASCADE)
+    term = models.CharField(max_length=120)
+    target = models.SlugField(max_length=100, help_text='Column or metric key')
+
+    class Meta:
+        unique_together = [('dataset', 'term')]
+
+
+class SemanticExample(models.Model):
+    dataset = models.ForeignKey(SemanticDataset, on_delete=models.CASCADE)
+    question = models.CharField(max_length=300)

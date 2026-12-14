@@ -22,3 +22,7 @@ ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
               "DIRS": [BASE_DIR / "chat" / "templates"],
               "OPTIONS": {"context_processors": ["django.contrib.auth.context_processors.auth", "django.template.context_processors.request"]}}]
+
+INSTALLED_APPS += ["django.contrib.messages", "django.contrib.admin"]
+MIDDLEWARE.append("django.contrib.messages.middleware.MessageMiddleware")
+TEMPLATES[0]["OPTIONS"]["context_processors"].append("django.contrib.messages.context_processors.messages")
