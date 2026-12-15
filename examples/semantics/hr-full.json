@@ -1,0 +1,1443 @@
+{
+  "version": 1,
+  "datasets": [
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "database_time",
+      "title": "Database Time",
+      "grain": "Oracle server clock, without timezone.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DATABASE_TIME",
+          "label": "Database Time",
+          "label_bn": "ডাটাবেসের সময়",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "database time "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_total",
+      "title": "Employee Total",
+      "grain": "Total headcount, manpower or staff count. Distinct master IDs across ALL statuses. Not active headcount.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "How many employees across all statuses?",
+        "মোট কর্মী কতজন?"
+      ],
+      "synonyms": [
+        {
+          "term": "headcount",
+          "target": "TOTAL_EMPLOYEES"
+        },
+        {
+          "term": "manpower",
+          "target": "TOTAL_EMPLOYEES"
+        },
+        {
+          "term": "জনবল",
+          "target": "TOTAL_EMPLOYEES"
+        }
+      ]
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "hr_dashboard",
+      "title": "Hr Dashboard",
+      "grain": "HR overview. Separate totals across seven tables. Site and branch counts can differ. Events count rows.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_EMPLOYEE_DETAILS",
+          "label": "Total Employee Details",
+          "label_bn": "কর্মী বিবরণ সংখ্যা",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_PROFILES",
+          "label": "Total Profiles",
+          "label_bn": "মোট প্রোফাইল",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_SITES",
+          "label": "Total Sites",
+          "label_bn": "মোট সাইট",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_DESIGNATIONS",
+          "label": "Total Designations",
+          "label_bn": "মোট পদবি",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_EVENTS",
+          "label": "Total Events",
+          "label_bn": "মোট ইভেন্ট",
+          "kind": "count"
+        },
+        {
+          "key": "EMPLOYEES_WITH_EDUCATION",
+          "label": "Employees With Education",
+          "label_bn": "শিক্ষা রেকর্ডসহ কর্মী",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_EMPLOYEE_TYPES",
+          "label": "Total Employee Types",
+          "label_bn": "মোট কর্মীর ধরন",
+          "kind": "count"
+        },
+        {
+          "key": "TOTAL_BRANCHES",
+          "label": "Total Branches",
+          "label_bn": "মোট শাখা",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "hr dashboard "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_by_id",
+      "title": "Employee By Id",
+      "grain": "List employee details by id. Branch uses site code.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "employeeid",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEEID",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMP_WORKSPACE",
+          "label": "Emp Workspace",
+          "label_bn": "কর্মস্থল",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee by id employeeid 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_by_code",
+      "title": "Employee By Code",
+      "grain": "List employee details by code. Branch uses site code.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "employeecode",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEEID",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMP_WORKSPACE",
+          "label": "Emp Workspace",
+          "label_bn": "কর্মস্থল",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee by code employeecode 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_by_branch",
+      "title": "Employee By Branch",
+      "grain": "List employee details by branch. Branch uses site code.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "sitecode",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee by branch sitecode 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_by_designation",
+      "title": "Employee By Designation",
+      "grain": "List employee details by designation. Branch uses site code.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "designation",
+          "label": "Designation",
+          "label_bn": "পদবি",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee by designation designation Manager"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_search_by_name",
+      "title": "Employee Search By Name",
+      "grain": "Find staff by literal name fragment.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "name",
+          "label": "Name",
+          "label_bn": "নাম",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEEID",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee search by name name Example"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_full_details",
+      "title": "Employee Full Details",
+      "grain": "One employee code with profile flag, event and education row counts and geographic labels.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "employeecode",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EMPLOYEEID",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEECODE",
+          "label": "Employeecode",
+          "label_bn": "কর্মী কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEENAME",
+          "label": "Employeename",
+          "label_bn": "কর্মীর নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMP_WORKSPACE",
+          "label": "Emp Workspace",
+          "label_bn": "কর্মস্থল",
+          "kind": "dimension"
+        },
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCHNAME",
+          "label": "Branchname",
+          "label_bn": "শাখার নাম",
+          "kind": "dimension"
+        },
+        {
+          "key": "AREANAME",
+          "label": "Areaname",
+          "label_bn": "এলাকা",
+          "kind": "dimension"
+        },
+        {
+          "key": "ZONENAME",
+          "label": "Zonename",
+          "label_bn": "জোন",
+          "kind": "dimension"
+        },
+        {
+          "key": "DIVISIONNAME",
+          "label": "Divisionname",
+          "label_bn": "বিভাগ",
+          "kind": "dimension"
+        },
+        {
+          "key": "PROFILE_AVAILABLE",
+          "label": "Profile Available",
+          "label_bn": "প্রোফাইল আছে",
+          "kind": "dimension"
+        },
+        {
+          "key": "EVENT_COUNT",
+          "label": "Event Count",
+          "label_bn": "ইভেন্ট সংখ্যা",
+          "kind": "count"
+        },
+        {
+          "key": "EDUCATION_COUNT",
+          "label": "Education Count",
+          "label_bn": "শিক্ষা রেকর্ড সংখ্যা",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee full details employeecode 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_status_summary",
+      "title": "Employee Status Summary",
+      "grain": "Distinct employee detail IDs by status. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "Count employees by employment status",
+        "চাকরির অবস্থা অনুযায়ী কর্মী সংখ্যা কত?"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_gender_summary",
+      "title": "Employee Gender Summary",
+      "grain": "Distinct employee detail IDs by gender. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "Count employees by gender",
+        "লিঙ্গভিত্তিক কর্মী সংখ্যা কত?"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_designation_summary",
+      "title": "Employee Designation Summary",
+      "grain": "Distinct employee detail IDs by designation. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee designation summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_workspace_summary",
+      "title": "Employee Workspace Summary",
+      "grain": "Distinct employee detail IDs by workspace. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "EMP_WORKSPACE",
+          "label": "Emp Workspace",
+          "label_bn": "কর্মস্থল",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee workspace summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_branch_summary",
+      "title": "Employee Branch Summary",
+      "grain": "Distinct employee detail IDs by branch. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee branch summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_branch_gender_summary",
+      "title": "Employee Branch Gender Summary",
+      "grain": "Distinct employee detail IDs by branch and gender. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee branch gender summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_designation_gender_summary",
+      "title": "Employee Designation Gender Summary",
+      "grain": "Distinct employee detail IDs by designation and gender. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee designation gender summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_branch_status_summary",
+      "title": "Employee Branch Status Summary",
+      "grain": "Distinct employee detail IDs by branch and status. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee branch status summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_division_summary",
+      "title": "Employee Division Summary",
+      "grain": "Distinct employee detail IDs by division. Groups may overlap. Null location can mean unmatched site.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DIVISIONCODE",
+          "label": "Divisioncode",
+          "label_bn": "বিভাগ কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "DIVISIONNAME",
+          "label": "Divisionname",
+          "label_bn": "বিভাগ",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee division summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_zone_summary",
+      "title": "Employee Zone Summary",
+      "grain": "Distinct employee detail IDs by zone. Groups may overlap. Null location can mean unmatched site.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DIVISIONNAME",
+          "label": "Divisionname",
+          "label_bn": "বিভাগ",
+          "kind": "dimension"
+        },
+        {
+          "key": "ZONECODE",
+          "label": "Zonecode",
+          "label_bn": "জোন কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "ZONENAME",
+          "label": "Zonename",
+          "label_bn": "জোন",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee zone summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_area_summary",
+      "title": "Employee Area Summary",
+      "grain": "Distinct employee detail IDs by area. Groups may overlap. Null location can mean unmatched site.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "AREACODE",
+          "label": "Areacode",
+          "label_bn": "এলাকা কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "AREANAME",
+          "label": "Areaname",
+          "label_bn": "এলাকা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee area summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_count_by_status",
+      "title": "Employee Count By Status",
+      "grain": "Distinct detail IDs filtered by status. Use values from the summary.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "status",
+          "label": "Status",
+          "label_bn": "অবস্থা",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee count by status status Active"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_count_by_gender",
+      "title": "Employee Count By Gender",
+      "grain": "Distinct detail IDs filtered by gender. Use values from the summary.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "gender",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee count by gender gender Female"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_count_by_branch",
+      "title": "Employee Count By Branch",
+      "grain": "Distinct detail IDs filtered by branch. Use values from the summary.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "sitecode",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee count by branch sitecode 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_count_by_designation",
+      "title": "Employee Count By Designation",
+      "grain": "Distinct detail IDs filtered by designation. Use values from the summary.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "designation",
+          "label": "Designation",
+          "label_bn": "পদবি",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee count by designation designation Manager"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_filtered_count",
+      "title": "Employee Filtered Count",
+      "grain": "Distinct IDs matching site, designation AND employment status.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "sitecode",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "source": "filter"
+        },
+        {
+          "key": "designation",
+          "label": "Designation",
+          "label_bn": "পদবি",
+          "source": "filter"
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "label_bn": "অবস্থা",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee filtered count sitecode 001 designation Manager status Active"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "top_branches_by_employee",
+      "title": "Top Branches By Employee",
+      "grain": "Rank sites by descending distinct employee count.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "limit",
+          "label": "Limit",
+          "label_bn": "সীমা",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "label": "Sitecode",
+          "label_bn": "সাইট কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCH",
+          "label": "Branch",
+          "label_bn": "শাখা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "top branches by employee limit 10"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "top_designations",
+      "title": "Top Designations",
+      "grain": "Rank designations by descending distinct employee count.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "limit",
+          "label": "Limit",
+          "label_bn": "সীমা",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "DESIGNATIONNAME",
+          "label": "Designationname",
+          "label_bn": "পদবি",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "top designations limit 10"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_type_list",
+      "title": "Employee Type List",
+      "grain": "Reference list only. Employee type membership unknown.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "EMPLOYEETYPEID",
+          "label": "Employeetypeid",
+          "label_bn": "ধরন আইডি",
+          "kind": "dimension"
+        },
+        {
+          "key": "EMPLOYEETYPE",
+          "label": "Employeetype",
+          "label_bn": "কর্মীর ধরন",
+          "kind": "dimension"
+        },
+        {
+          "key": "TYPEDETAILS",
+          "label": "Typedetails",
+          "label_bn": "বিবরণ",
+          "kind": "dimension"
+        },
+        {
+          "key": "SERVICEYEAREXCLUDED",
+          "label": "Serviceyearexcluded",
+          "label_bn": "চাকরির বছর বাদ",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "employee type list "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_profile_count",
+      "title": "Employee Profile Count",
+      "grain": "Distinct profile IDs.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_PROFILES",
+          "label": "Total Profiles",
+          "label_bn": "মোট প্রোফাইল",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee profile count "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_missing_profile",
+      "title": "Employee Missing Profile",
+      "grain": "Master IDs absent from profile table.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "MISSING_PROFILES",
+          "label": "Missing Profiles",
+          "label_bn": "প্রোফাইল নেই",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee missing profile "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_event_summary",
+      "title": "Employee Event Summary",
+      "grain": "Total event rows and distinct employees with records.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_EVENTS",
+          "label": "Total Events",
+          "label_bn": "মোট ইভেন্ট",
+          "kind": "count"
+        },
+        {
+          "key": "EMPLOYEES_WITH_EVENTS",
+          "label": "Employees With Events",
+          "label_bn": "ইভেন্টসহ কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee event summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_event_count",
+      "title": "Employee Event Count",
+      "grain": "Number of event rows for one employee ID.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "employeeid",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EVENT_COUNT",
+          "label": "Event Count",
+          "label_bn": "ইভেন্ট সংখ্যা",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee event count employeeid 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_education_summary",
+      "title": "Employee Education Summary",
+      "grain": "Total education rows and distinct employees with records.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_EDUCATION_RECORDS",
+          "label": "Total Education Records",
+          "label_bn": "মোট শিক্ষা রেকর্ড",
+          "kind": "count"
+        },
+        {
+          "key": "EMPLOYEES_WITH_EDUCATION",
+          "label": "Employees With Education",
+          "label_bn": "শিক্ষা রেকর্ডসহ কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee education summary "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_education_count",
+      "title": "Employee Education Count",
+      "grain": "Number of education rows for one employee ID.",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "employeeid",
+          "label": "Employeeid",
+          "label_bn": "কর্মী আইডি",
+          "source": "filter"
+        }
+      ],
+      "columns": [
+        {
+          "key": "EDUCATION_COUNT",
+          "label": "Education Count",
+          "label_bn": "শিক্ষা রেকর্ড সংখ্যা",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee education count employeeid 001"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_missing_education",
+      "title": "Employee Missing Education",
+      "grain": "Master IDs without a maximum education record.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "MISSING_EDUCATION",
+          "label": "Missing Education",
+          "label_bn": "শিক্ষা রেকর্ড নেই",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "employee missing education "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "branch_total",
+      "title": "Branch Total",
+      "grain": "Distinct branch codes in BRANCHLIST, independent of employee sites.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_BRANCHES",
+          "label": "Total Branches",
+          "label_bn": "মোট শাখা",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "branch total "
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "branch_hierarchy",
+      "title": "Branch Hierarchy",
+      "grain": "Division, zone, area and branch directory.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DIVISIONCODE",
+          "label": "Divisioncode",
+          "label_bn": "বিভাগ কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "DIVISIONNAME",
+          "label": "Divisionname",
+          "label_bn": "বিভাগ",
+          "kind": "dimension"
+        },
+        {
+          "key": "ZONECODE",
+          "label": "Zonecode",
+          "label_bn": "জোন কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "ZONENAME",
+          "label": "Zonename",
+          "label_bn": "জোন",
+          "kind": "dimension"
+        },
+        {
+          "key": "AREACODE",
+          "label": "Areacode",
+          "label_bn": "এলাকা কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "AREANAME",
+          "label": "Areaname",
+          "label_bn": "এলাকা",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCHCODE",
+          "label": "Branchcode",
+          "label_bn": "শাখা কোড",
+          "kind": "dimension"
+        },
+        {
+          "key": "BRANCHNAME",
+          "label": "Branchname",
+          "label_bn": "শাখার নাম",
+          "kind": "dimension"
+        }
+      ],
+      "examples": [
+        "branch hierarchy "
+      ],
+      "synonyms": []
+    }
+  ]
+}

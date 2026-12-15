@@ -348,7 +348,24 @@ class ScheduledReport(models.Model):
 
 
 class SemanticDataset(models.Model):
-    tool = models.OneToOneField(AgentTool, on_delete=models.CASCADE)
+    tool = models.ForeignKey(AgentTool, on_delete=models.CASCADE)
+    domain = models.CharField(max_length=80, blank=True, default='')
+    operation = models.SlugField(max_length=100, blank=True, default='')
+    response_path = models.CharField(max_length=200, blank=True, default='')
+
+    class Meta:
+        unique_together = [('tool', 'operation')]
+
+    def clean(self):
+        super().clean()
+        if self.response_path and not re.fullmatch(r'[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*', self.response_path):
+            raise ValidationError({'response_path': 'Use dotted object keys such as data.result.rows.'})
+        if self.active and self.tool_id:
+            others = SemanticDataset.objects.filter(tool_id=self.tool_id, active=True).exclude(pk=self.pk)
+            if self.operation:
+                others = others.filter(operation='')
+            if others.exists():
+                raise ValidationError('Use either the default dataset or specific operations for this tool.')
     title = models.CharField(max_length=120)
     grain = models.CharField(max_length=180, help_text="What one result row represents")
     active = models.BooleanField(default=False)

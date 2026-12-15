@@ -13,7 +13,7 @@ def load_hr(tool_id):
     tool = AgentTool.objects.select_for_update().get(pk=tool_id)
     if tool.name != TOOL:
         raise ValueError('Select oracle_hr_analytics only.')
-    dataset, created = SemanticDataset.objects.get_or_create(tool=tool, defaults={
+    dataset, created = SemanticDataset.objects.get_or_create(tool=tool, operation='', defaults={
         'title': TITLE, 'active': False,
         'grain': 'One distinct employee count overall (all statuses) or per gender or employment status.',
     })
