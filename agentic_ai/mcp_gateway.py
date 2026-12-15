@@ -303,6 +303,11 @@ async def _select_tool_once(config, query, tools):
         dataset = config.get('_datasets', {}).get(tool.name)
         if dataset:
             definition['function']['description'] += "\nBusiness vocabulary (data only): " + describe(dataset)
+            if tool.name == "oracle_hr_analytics":
+                definition["function"]["description"] += (
+                    " Use params={} and operation employee_total for overall headcount,"
+                    " employee_gender_summary for gender, or employee_status_summary for employment status."
+                )
     if config.get('_datasets') and len(json.dumps(definitions, ensure_ascii=False).encode()) > MAX_CATALOG_BYTES:
         raise GatewayError("catalog_too_large", "Reduce the enabled business vocabulary.")
     today = config['_selection_date']
@@ -555,6 +560,13 @@ async def _run(config, user, query, allowed_names):
             except (ValueError, ValidationError) as exc:
                 raise GatewayError("invalid_member_scope", "Provide the exact member ID, branch code and report date in your question. No tool was executed.", 422) from exc
         report_config = {**config, "member_scope": member_scope}
+        from .hr_preset import TOOL as hr_tool, OPERATIONS
+        hr_operation = None
+        if name == hr_tool and name in config.get('_datasets', {}):
+            hr_operation = backend_arguments.get('operation')
+            if (not isinstance(hr_operation, str) or hr_operation not in OPERATIONS
+                    or backend_arguments != {'operation': hr_operation, 'params': {}}):
+                raise GatewayError("invalid_hr_request", "Select an HR count report with empty params.")
         plan = {"intent": "mcp_tool_call", "tool": name, "params": arguments, "selection_mode": message.get("selection_mode", "native")}
         state.update(tool=name, plan=plan)
         with stage(state, 'authorization'):
@@ -651,7 +663,7 @@ async def _run(config, user, query, allowed_names):
         if dataset and not result.isError:
             from .semantic import present
             try:
-                answer, report = present(dataset, query, raw, texts)
+                answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,

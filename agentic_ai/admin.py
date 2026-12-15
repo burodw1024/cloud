@@ -58,6 +58,25 @@ class BusinessModuleAdmin(admin.ModelAdmin):
 
 @admin.register(AgentTool)
 class AgentToolAdmin(admin.ModelAdmin):
+    actions = ['load_hr_counts']
+
+    def has_hr_import_permission(self, request):
+        return request.user.is_superuser
+
+    @admin.action(description='Load HR employee counts draft', permissions=['hr_import'])
+    def load_hr_counts(self, request, queryset):
+        from .hr_preset import load_hr
+        if not request.user.is_superuser or queryset.count() != 1:
+            self.message_user(request, 'Select only oracle_hr_analytics.', level='error')
+            return
+        try:
+            load_hr(queryset.get().pk)
+        except ValueError as exc:
+            self.message_user(request, str(exc), level='error')
+            return
+        self.message_user(request, 'Review the inactive HR draft under Semantic datasets.')
+
+
     list_display = ("name", "display_name", "module", "category", "is_active", "requires_approval", "created_at")
     search_fields = ("name", "display_name", "description", "category")
     list_filter = ("module", "category", "is_active", "requires_approval", "requires_loan_scope", "loan_access_mode")

@@ -54,13 +54,16 @@ def calculate(metric, row):
         return None
 
 
-def present(dataset, query, raw, texts):
+def present(dataset, query, raw, texts, hr_operation=None):
     data = raw.get('structuredContent')
     if data is None and len(texts) == 1:
         data = json.loads(texts[0], parse_float=Decimal)
     if (not isinstance(data, dict) or data.get('error') or data.get('isError')
             or data.get('success') is False):
         raise ValueError('Expected successful report')
+    if hr_operation is not None:
+        from .hr_preset import normalize
+        data = normalize(data, hr_operation)
     rows = data.get('rows') if 'rows' in data or 'columns' in data else [data]
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise ValueError('Expected report rows')
