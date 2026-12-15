@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "datasets": [
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_total",
+      "title": "Employee Total",
+      "grain": "Total headcount, manpower or staff count. Distinct master IDs across ALL statuses. Not active headcount.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "How many employees across all statuses?",
+        "মোট কর্মী কতজন?"
+      ],
+      "synonyms": [
+        {
+          "term": "headcount",
+          "target": "TOTAL_EMPLOYEES"
+        },
+        {
+          "term": "manpower",
+          "target": "TOTAL_EMPLOYEES"
+        },
+        {
+          "term": "জনবল",
+          "target": "TOTAL_EMPLOYEES"
+        }
+      ]
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_gender_summary",
+      "title": "Employee Gender Summary",
+      "grain": "Distinct employee detail IDs by gender. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "GENDER",
+          "label": "Gender",
+          "label_bn": "লিঙ্গ",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "Count employees by gender",
+        "লিঙ্গভিত্তিক কর্মী সংখ্যা কত?"
+      ],
+      "synonyms": []
+    },
+    {
+      "tool": "oracle_hr_analytics",
+      "domain": "HR",
+      "operation": "employee_status_summary",
+      "title": "Employee Status Summary",
+      "grain": "Distinct employee detail IDs by status. Groups may overlap.",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "EMPSTATUS",
+          "label": "Empstatus",
+          "label_bn": "চাকরির অবস্থা",
+          "kind": "dimension"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "label": "Total Employees",
+          "label_bn": "মোট কর্মী",
+          "kind": "count"
+        }
+      ],
+      "examples": [
+        "Count employees by employment status",
+        "চাকরির অবস্থা অনুযায়ী কর্মী সংখ্যা কত?"
+      ],
+      "synonyms": []
+    }
+  ]
+}

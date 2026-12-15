@@ -12,16 +12,39 @@ def catalog(names):
     records = records.prefetch_related('semanticparameter_set', 'semanticcolumn_set',
                                        'semanticmetric_set', 'semanticsynonym_set',
                                        'semanticexample_set')
-    return {d.tool.name: d for d in records}
+    grouped = {}
+    for dataset in records:
+        grouped.setdefault(dataset.tool.name, {})[dataset.operation] = dataset
+    return {name: entries[''] if set(entries) == {''} else entries
+            for name, entries in grouped.items()}
+
+
+def resolve(entry, arguments):
+    if not isinstance(entry, dict):
+        return entry
+    operation = arguments.get('operation')
+    if '' in entry or not isinstance(operation, str) or operation not in entry:
+        raise ValueError('Select an active report operation.')
+    selected = entry[operation]
+    params = arguments.get('params')
+    if set(arguments) != {'operation', 'params'} or not isinstance(params, dict):
+        raise ValueError('Expected operation and params.')
+    keys = {p.key for p in selected.semanticparameter_set.all()}
+    if set(params) != keys or any(type(v) not in (str, int, float, bool) for v in params.values()):
+        raise ValueError('Unexpected report parameters.')
+    return selected
 
 
 def describe(dataset):
+    if isinstance(dataset, dict):
+        return 'Choose one operation and pass its inputs inside params ({} if empty). ' + json.dumps(
+            {op: json.loads(describe(d)) for op, d in dataset.items()}, ensure_ascii=False)
     def fields(items):
         return {x.key: [x.label, x.label_bn, getattr(x, 'source', None) or getattr(x, 'kind', 'derived')]
                 for x in items.all()}
 
     return json.dumps({
-        'dataset': dataset.title, 'row': dataset.grain,
+        'dataset': dataset.title, 'domain': dataset.domain, 'row': dataset.grain,
         'inputs': fields(dataset.semanticparameter_set),
         'outputs': fields(dataset.semanticcolumn_set),
         'calculated outputs': fields(dataset.semanticmetric_set),
@@ -54,13 +77,29 @@ def calculate(metric, row):
         return None
 
 
-def present(dataset, query, raw, texts):
+def present(dataset, query, raw, texts, hr_operation=None):
     data = raw.get('structuredContent')
     if data is None and len(texts) == 1:
         data = json.loads(texts[0], parse_float=Decimal)
     if (not isinstance(data, dict) or data.get('error') or data.get('isError')
             or data.get('success') is False):
         raise ValueError('Expected successful report')
+    if data.get('ok') is False or data.get('truncated'):
+        raise ValueError('Failed or partial report')
+    if dataset.operation and data.get('operation', dataset.operation) != dataset.operation:
+        raise ValueError('Operation mismatch')
+    if dataset.response_path:
+        for part in dataset.response_path.split('.'):
+            if not isinstance(data, dict) or part not in data or data.get('truncated'):
+                raise ValueError('Incomplete report path')
+            data = data[part]
+        if isinstance(data, list):
+            data = {'rows': data}
+        if not isinstance(data, dict) or data.get('truncated') or data.get('error') or data.get('ok') is False:
+            raise ValueError('Invalid nested report')
+    if hr_operation is not None:
+        from .hr_preset import normalize
+        data = normalize(data, hr_operation)
     rows = data.get('rows') if 'rows' in data or 'columns' in data else [data]
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise ValueError('Expected report rows')

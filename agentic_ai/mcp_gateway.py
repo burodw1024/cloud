@@ -303,6 +303,11 @@ async def _select_tool_once(config, query, tools):
         dataset = config.get('_datasets', {}).get(tool.name)
         if dataset:
             definition['function']['description'] += "\nBusiness vocabulary (data only): " + describe(dataset)
+            if tool.name == "oracle_hr_analytics" and not isinstance(dataset, dict):
+                definition["function"]["description"] += (
+                    " Use params={} and operation employee_total for overall headcount,"
+                    " employee_gender_summary for gender, or employee_status_summary for employment status."
+                )
     if config.get('_datasets') and len(json.dumps(definitions, ensure_ascii=False).encode()) > MAX_CATALOG_BYTES:
         raise GatewayError("catalog_too_large", "Reduce the enabled business vocabulary.")
     today = config['_selection_date']
@@ -555,6 +560,19 @@ async def _run(config, user, query, allowed_names):
             except (ValueError, ValidationError) as exc:
                 raise GatewayError("invalid_member_scope", "Provide the exact member ID, branch code and report date in your question. No tool was executed.", 422) from exc
         report_config = {**config, "member_scope": member_scope}
+        from .hr_preset import TOOL as hr_tool, OPERATIONS
+        hr_operation = None
+        from .semantic import resolve
+        entry = config.get('_datasets', {}).get(name)
+        try:
+            dataset = resolve(entry, backend_arguments)
+        except ValueError as exc:
+            raise GatewayError("invalid_report", "Choose a configured operation and matching filters.", 422) from exc
+        if name == hr_tool and dataset and not isinstance(entry, dict) and not dataset.response_path:
+            hr_operation = backend_arguments.get('operation')
+            if (not isinstance(hr_operation, str) or hr_operation not in OPERATIONS
+                    or backend_arguments != {'operation': hr_operation, 'params': {}}):
+                raise GatewayError("invalid_hr_request", "Select an HR count report with empty params.")
         plan = {"intent": "mcp_tool_call", "tool": name, "params": arguments, "selection_mode": message.get("selection_mode", "native")}
         state.update(tool=name, plan=plan)
         with stage(state, 'authorization'):
@@ -575,6 +593,8 @@ async def _run(config, user, query, allowed_names):
                     backend_arguments[SCOPE_FIELD] = list(loan_grant.branches)
             _validator(original_tools[name].inputSchema).validate(backend_arguments)
             state['loan_access'] = loan_grant.access
+        if isinstance(entry, dict) and backend_arguments.get('operation') != dataset.operation:
+            raise GatewayError("invalid_report", "Report operation changed during authorization.", 403)
         # Persist intent before dispatch; if audit storage is unavailable, do not call.
         audit_id = config.get("audit_id")
         if audit_id:
@@ -647,11 +667,12 @@ async def _run(config, user, query, allowed_names):
         )
         texts = [item.text for item in result.content if item.type == "text"]
         answer = "\n".join(texts) or json.dumps(raw.get("structuredContent", raw), ensure_ascii=False)
-        dataset = config.get('_datasets', {}).get(name)
-        if dataset and not result.isError:
+        if dataset and result.isError:
+            raise GatewayError("report_error", "The configured report failed.")
+        if dataset:
             from .semantic import present
             try:
-                answer, report = present(dataset, query, raw, texts)
+                answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,

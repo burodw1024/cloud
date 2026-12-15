@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if confirmation %}
+<h2>Review {{ changes|length }} inactive draft{{ changes|length|pluralize }}</h2>
+<p>Applying replaces all fields, metrics, examples and synonyms for each matching inactive draft. Export a backup first.</p>
+<ul>{% for before, after in changes %}<li>{% if before %}Replace{% else %}Create{% endif %} {{ after.tool }} / {{ after.operation|default:"default" }} — {{ after.title }}</li>{% endfor %}</ul>
+<details><summary>Before and after definitions</summary><pre>{{ preview }}</pre></details>
+<textarea hidden name="payload">{{ payload }}</textarea>
+<input type="hidden" name="confirmation" value="{{ confirmation }}">
+<input type="submit" value="Apply inactive drafts">
+{% else %}
+<p>Choose a UTF-8 JSON file with up to 100 datasets and 1 MiB. Preview validates without saving.</p>
+<input type="file" required name="file" accept=".json"><input type="submit" value="Preview">
+{% endif %}
+<a href="{% url 'admin:agentic_ai_semanticdataset_changelist' %}">Cancel</a>
+</form>
+{% endblock %}

@@ -58,6 +58,25 @@ class BusinessModuleAdmin(admin.ModelAdmin):
 
 @admin.register(AgentTool)
 class AgentToolAdmin(admin.ModelAdmin):
+    actions = ['load_hr_counts']
+
+    def has_hr_import_permission(self, request):
+        return request.user.is_superuser
+
+    @admin.action(description='Load HR employee counts draft', permissions=['hr_import'])
+    def load_hr_counts(self, request, queryset):
+        from .hr_preset import load_hr
+        if not request.user.is_superuser or queryset.count() != 1:
+            self.message_user(request, 'Select only oracle_hr_analytics.', level='error')
+            return
+        try:
+            load_hr(queryset.get().pk)
+        except ValueError as exc:
+            self.message_user(request, str(exc), level='error')
+            return
+        self.message_user(request, 'Review the inactive HR draft under Semantic datasets.')
+
+
     list_display = ("name", "display_name", "module", "category", "is_active", "requires_approval", "created_at")
     search_fields = ("name", "display_name", "description", "category")
     list_filter = ("module", "category", "is_active", "requires_approval", "requires_loan_scope", "loan_access_mode")
@@ -119,12 +138,15 @@ class ExampleInline(admin.TabularInline):
     extra = 0
 
 
+from .semantic_admin import TransferMixin
+
+
 @admin.register(SemanticDataset)
-class SemanticDatasetAdmin(admin.ModelAdmin):
-    list_display = ('title', 'tool', 'grain', 'active')
+class SemanticDatasetAdmin(TransferMixin, admin.ModelAdmin):
+    list_display = ('title', 'tool', 'domain', 'operation', 'grain', 'active')
     list_filter = ('active',)
     inlines = [ParameterInline, ColumnInline, MetricInline, SynonymInline, ExampleInline]
-    actions = ['oracle_preset', 'discover']
+    actions = ['oracle_preset', 'discover', 'export_json']
     change_list_template = 'admin/agentic_ai/semanticdataset/change_list.html'
     search_fields = ('title', 'tool__name')
     list_select_related = ('tool',)
@@ -140,7 +162,7 @@ class SemanticDatasetAdmin(admin.ModelAdmin):
         from django.db import transaction
         from .semantic import configure_oracle
         with transaction.atomic():
-            drafts = queryset.filter(active=False, tool__name='oracle-branch-activity')
+            drafts = queryset.filter(active=False, tool__name='oracle-branch-activity', operation='')
             for draft in drafts:
                 configure_oracle(draft)
             self.message_user(request, f'Configured {len(drafts)} inactive Oracle datasets.')
@@ -154,7 +176,7 @@ class SemanticDatasetAdmin(admin.ModelAdmin):
         from .mcp_gateway import discover_gateway, load_gateway_config
         from .application_scope import SCOPE_FIELD
         from .loan_access import strip_server_authorization
-        drafts = {d.tool.name: d for d in queryset.filter(active=False).select_related('tool')}
+        drafts = list(queryset.filter(active=False).select_related('tool'))
         if not drafts:
             self.message_user(request, 'Select inactive datasets.', level='warning')
             return
@@ -165,11 +187,24 @@ class SemanticDatasetAdmin(admin.ModelAdmin):
             return
         count = 0
         with transaction.atomic():
-            for tool in strip_server_authorization([t for t in tools if t.name in drafts]):
-                dataset = drafts[tool.name]
+            names = {d.tool.name for d in drafts}
+            discovered = {t.name: t for t in strip_server_authorization([t for t in tools if t.name in names])}
+            for dataset in drafts:
+                tool = discovered.get(dataset.tool.name)
+                if tool is None:
+                    continue
+                inputs = tool.inputSchema or {}
+                outputs = getattr(tool, 'outputSchema', None) or {}
+                if dataset.operation:
+                    inputs = inputs.get('properties', {}).get('params', {})
+                if dataset.response_path:
+                    for part in dataset.response_path.split('.'):
+                        outputs = outputs.get('properties', {}).get(part, {})
+                if outputs.get('type') == 'array':
+                    outputs = outputs.get('items', {})
                 for schema, manager, defaults in [
-                    (tool.inputSchema, dataset.semanticparameter_set, {'source': 'filter'}),
-                    (getattr(tool, 'outputSchema', None), dataset.semanticcolumn_set, {'kind': 'dimension'}),
+                    (inputs, dataset.semanticparameter_set, {'source': 'filter'}),
+                    (outputs, dataset.semanticcolumn_set, {'kind': 'dimension'}),
                 ]:
                     for key, spec in (schema or {}).get('properties', {}).items():
                         if key == SCOPE_FIELD or len(key) > 100 or not isinstance(spec, dict):
@@ -181,6 +216,8 @@ class SemanticDatasetAdmin(admin.ModelAdmin):
                         if spec.get('type') in ('array', 'object'):
                             continue
                         _, created = manager.get_or_create(
-                            key=key, defaults=dict(defaults, label=key.replace('_', ' ').capitalize()))
+                            key=key, defaults=dict(defaults, label=key.replace('_', ' ').capitalize(),
+                                               **({'kind': 'count' if spec.get('type') == 'integer' else 'amount'}
+                                                  if 'kind' in defaults and spec.get('type') in ('integer', 'number') else {})))
                         count += int(created)
         self.message_user(request, f'Added {count} fields. Review types and enter missing columns manually.')

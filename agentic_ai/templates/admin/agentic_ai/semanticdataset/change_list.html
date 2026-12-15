@@ -2,7 +2,8 @@
 {% block content %}
 <section class="module">
   <h2>BI semantic layer</h2>
-  <p>Each dataset maps one existing MCP tool to business terms and calculations.</p>
+  {% if request.user.is_superuser or user.is_superuser %}<p><a class="button" href="{% url 'admin:agentic_ai_semanticdataset_import' %}">Import JSON</a></p>{% endif %}
+  <p>Each dataset maps an existing MCP tool and optional operation to business terms and calculations.</p>
   {% if has_add_permission %}
   <ol>
     <li>Add a dataset and save it with Active unchecked.</li>
