@@ -120,3 +120,36 @@ class ExtendedHRTests(TestCase):
                 self.assertTrue(result['ok'])
                 session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
             model.assert_not_called()
+
+    def test_active_and_bangla_range(self):
+        for question in ('How many active employees?', 'মোট সক্রিয় কর্মী কতজন?'):
+            self.assertEqual(requested_plan(question),
+                             dict(metric='employee_count', dimension='employment_status', category='regular'))
+        self.assertEqual(requested_plan('২০২৫-০১-০১ থেকে ২০২৫-১২-৩১ পর্যন্ত কতজন কর্মী যোগদান করেছেন?'),
+                         requested_plan('Employees joining between 2025-01-01 and 2025-12-31'))
+
+    def test_nifi_dispatch(self):
+        from agentic_ai.hr_nifi import dispatch_nifi
+        invoke = MagicMock()
+        for op in BASE_OPERATIONS | set(REPORTS):
+            params = {'from_date': '2025-01-01', 'to_date': '2025-12-31'} if op == RANGE else {}
+            labels = REPORTS[op].labels if op in REPORTS else {
+                'employee_total': (), 'employee_gender_summary': ('GENDER',),
+                'employee_status_summary': ('EMPSTATUS',)}[op]
+            row = {key: '2025-01' if key == 'MONTH' else 'Group' for key in labels}
+            row[REPORTS[op].measure if op in REPORTS else 'TOTAL_EMPLOYEES'] = 12
+            payload = dict(operation=op, ok=True, data={'result': {'truncated': False, 'rows': [row]}})
+            invoke.return_value = payload
+            with self.subTest(op=op):
+                result = dispatch_nifi(op, params, allowed_operations={op}, invoke=invoke)
+                invoke.assert_called_with(op, params)
+                self.assertEqual(result['operation'], op)
+                payload['data']['result']['truncated'] = True
+                with self.assertRaises(ValueError):
+                    dispatch_nifi(op, params, allowed_operations={op}, invoke=invoke)
+        invoke.reset_mock()
+        with self.assertRaises(PermissionError):
+            dispatch_nifi(SALARY, {}, allowed_operations=BASE_OPERATIONS, invoke=invoke)
+        with self.assertRaises(ValueError):
+            dispatch_nifi(RANGE, {'sql': 'unknown'}, allowed_operations={RANGE}, invoke=invoke)
+        invoke.assert_not_called()

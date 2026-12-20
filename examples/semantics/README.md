@@ -132,3 +132,16 @@ rejects empty or oversized responses and never returns a partial report.
 4. To withdraw a report, remove its policy entry, deactivate its dataset and
    withdraw upstream authorization. Keep the existing policy and starter
    reports in place.
+
+### NiFi transport option
+
+For a NiFi SQL catalog, use agentic_ai.hr_nifi.dispatch_nifi in place of the
+direct Oracle dispatch function. Publish input_schema from hr_oracle_adapter
+with the same server-authorized operation set. Supply an authenticated
+invoke(operation, params) callback returning a decoded object containing
+ok, operation, data.result.rows and data.result.truncated. The callback must
+reject failed, partial, paginated or mismatched replies. Never accept SQL,
+connection details or the operation allowlist from the model. Preserve the
+existing handler's authentication, scope checks, timeout and audit trail.
+The active count aliases filter employee_status_summary to Regular. The
+active female breakdown uses Regular and Female on the same detail row.

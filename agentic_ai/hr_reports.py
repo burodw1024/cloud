@@ -38,7 +38,7 @@ REPORTS = {
     TURNOVER: Report('Employee turnover (%)', ('PERIOD', 'BASIS'),
         ('Employee turnover rate', 'What is the employee turnover rate', 'কর্মী টার্নওভার হার'), 'TURNOVER_PERCENT'),
     'employee_active_female_branch': Report('Active female employees by branch', BRANCH,
-        ('Active female employees by branch', 'Count active female employees by branch', 'শাখাভিত্তিক সক্রিয় নারী কর্মী')),
+        ('Active female employees by branch', 'Regular female employees by branch', 'Count active female employees by branch', 'শাখাভিত্তিক সক্রিয় নারী কর্মী')),
     RANGE: Report('Employees joining in the inclusive date range', (),
         ('Employees joining between 2025-01-01 and 2025-12-31',), dated=True),
     'employee_qualification_summary': Report('Employees by qualification (groups may overlap)', ('QUALIFICATION',),
@@ -62,6 +62,12 @@ def extended_plan(text):
         if not report.dated and any(text == unicodedata.normalize('NFC', q.casefold()) for q in report.questions):
             return {'report': op, 'filters': {}}
     match = re.fullmatch(r'(?:count )?employees (?:joining|who joined) between (\S+) and (\S+)', text)
+    if not match:
+        match = re.fullmatch(r'(\S+) থেকে (\S+) পর্যন্ত কতজন কর্মী যোগদান করেছেন', text)
+        if match:
+            digits = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
+            return {'report': RANGE, 'filters': {'from_date': match[1].translate(digits),
+                                                'to_date': match[2].translate(digits)}}
     if match:
         return {'report': RANGE, 'filters': {'from_date': match[1], 'to_date': match[2]}}
 
