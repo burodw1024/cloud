@@ -126,7 +126,17 @@ def _authorized_names(user):
             and _allowed(record, user, roles)}
 
 
-def _decision(user, name, arguments, tool=None, backend_arguments=None):
+def _hr_access_current(user, policy, dataset):
+    from .hr_preset import TOOL
+    current = get_user_model().objects.filter(pk=user.pk, is_active=True).first()
+    record = AgentTool.objects.filter(name=TOOL, is_active=True).first()
+    return (current and record and _allowed(record, current) and record.semantic_policy == policy
+            and not record.requires_approval
+            and current.groups.filter(name__in=policy['groups']).exists()
+            and record.semanticdataset_set.filter(pk=dataset.pk, active=True, operation=dataset.operation).exists())
+
+
+def _decision(user, name, arguments, tool=None, backend_arguments=None, *, policy=None):
     if tool is not None:
         from .share_channels import is_twilio_delivery_tool, outbound_tool_names
         if name in outbound_tool_names() or is_twilio_delivery_tool(name):
@@ -139,6 +149,11 @@ def _decision(user, name, arguments, tool=None, backend_arguments=None):
         return {"ok": False, "status": "blocked", "tool": name,
                 "code": "permission_denied", "http_status": 403,
                 "answer": "Permission denied for this MCP tool."}
+    if record.semantic_policy != policy or (policy is not None and (
+            not user.groups.filter(name__in=policy['groups']).exists()
+            or not record.semanticdataset_set.filter(active=True, operation=arguments['operation']).exists())):
+        return dict(ok=False, status='blocked', code='permission_denied', http_status=403,
+                    answer='HR policy changed or access denied.')
     from .loan_access import protected_tools, authorize, LoanAccessDenied, LoanAccessUnavailable
     loan_grant = None
     if record.requires_loan_scope or record.loan_access_mode in {'FIXED', 'APP', 'UI'} or name in protected_tools():
@@ -301,6 +316,16 @@ async def _select_tool_once(config, query, tools):
     from .semantic import describe
     for definition, tool in zip(definitions, tools):
         dataset = config.get('_datasets', {}).get(tool.name)
+        if tool.name in config.get('_policies', {}):
+            from .semantic_engine import schema
+            function = definition['function']
+            function['parameters'] = schemas[function['name']] = schema(config['_policies'][tool.name], dataset)
+            function['description'] = (
+                "Employee count / কর্মী সংখ্যা. Overall covers all statuses. Gender / লিঙ্গ or "
+                "employment_status / চাকরির অবস্থা groups may overlap. Use category only for an exact "
+                "label on that dimension. Order by count. Clarify unsupported filters, dates, "
+                "multiple dimensions or unknown labels. Never silently drop constraints.")
+            continue
         if dataset:
             definition['function']['description'] += "\nBusiness vocabulary (data only): " + describe(dataset)
             if tool.name == "oracle-hr-analytics" and not isinstance(dataset, dict):
@@ -533,6 +558,15 @@ async def _run(config, user, query, allowed_names):
             return {"ok": True, "tool_executed": False, "kind": "clarification",
                     "answer": content if isinstance(content, str) and content else "Please provide more details."}
         name, arguments = selection
+        policy = config.get('_policies', {}).get(name)
+        if policy is not None:
+            from .semantic_engine import compile_plan
+            semantic_plan = arguments
+            try:
+                arguments = compile_plan(policy, config['_datasets'][name], semantic_plan, query)
+                _validator(original_tools[name].inputSchema).validate(arguments)
+            except (ValueError, ValidationError) as exc:
+                raise GatewayError('invalid_hr_plan', 'Choose an approved HR count and grouping.', 422) from exc
         from .native_loan_query import supports_native_query, validate_native_call, present_native_query
         selected_tool = next(tool for tool in tools if tool.name == name)
         native_query = supports_native_query(selected_tool, projection_tools)
@@ -574,14 +608,22 @@ async def _run(config, user, query, allowed_names):
                     or backend_arguments != {'operation': hr_operation, 'params': {}}):
                 raise GatewayError("invalid_hr_request", "Select an HR count report with empty params.")
         plan = {"intent": "mcp_tool_call", "tool": name, "params": arguments, "selection_mode": message.get("selection_mode", "native")}
+        if policy is not None:
+            if backend_arguments != arguments:
+                raise GatewayError('invalid_hr_plan', 'Unexpected HR parameters.', 422)
+            plan['params'] = dict(arguments, semantic_plan=semantic_plan, version=2)
         state.update(tool=name, plan=plan)
         with stage(state, 'authorization'):
-            decision = await sync_to_async(_decision)(user, name, arguments, original_tools[name], backend_arguments)
+            options = {'policy': policy} if policy is not None else {}
+            decision = await sync_to_async(_decision)(
+                user, name, arguments, original_tools[name], backend_arguments, **options)
         loan_grant = decision if isinstance(decision, (LoanGrant, FixedLoanGrant, ApplicationLoanGrant)) else None
         if decision and not loan_grant:
             return dict(decision, plan=plan)
         if config.get('scheduled') and (not loan_grant or getattr(loan_grant, 'access', None) is None):
             raise GatewayError('scheduled_scope_required', 'Scheduled reports require a verified branch scope. No tool was executed.', 403)
+        if policy is not None and loan_grant:
+            raise GatewayError('invalid_hr_scope', 'Use a dedicated HR aggregate tool.', 403)
         if loan_grant:
             from .loan_scope_backend import TOKEN_FIELD
             if isinstance(loan_grant, LoanGrant):
@@ -610,6 +652,8 @@ async def _run(config, user, query, allowed_names):
         raw = result.model_dump(mode="json", by_alias=True, exclude_none=True)
         if len(json.dumps(raw).encode()) > MAX_RESULT_BYTES:
             raise GatewayError("response_too_large", "The tool result exceeded the response limit. Request a narrower report.")
+        if policy is not None and not await sync_to_async(_hr_access_current)(user, policy, dataset):
+            raise GatewayError('permission_denied', 'HR access changed. No report was displayed.', 403)
         if loan_grant:
             try:
                 with stage(state, 'scope_validation'):
@@ -672,7 +716,11 @@ async def _run(config, user, query, allowed_names):
         if dataset:
             from .semantic import present
             try:
-                answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
+                if policy is not None:
+                    from .semantic_engine import render
+                    answer, report = render(semantic_plan, raw, texts, policy, query)
+                else:
+                    answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
@@ -832,6 +880,11 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
                 config = load_config()
             from .semantic import catalog
             config['_datasets'] = catalog(allowed)
+            from .semantic_engine import allowed_policies
+            allowed = set(allowed)
+            config['_policies'] = allowed_policies(user, allowed, config['_datasets'])
+            if not allowed:
+                raise GatewayError('permission_denied', NO_TOOLS, 403)
             if not scheduled and not config['_datasets']:
                 repeat_key = _repeat_answer_key(user, query, config, allowed)
             cached = _cached_repeat_answer(repeat_key, user, allowed) if repeat_key else None
