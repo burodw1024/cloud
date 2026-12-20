@@ -58,10 +58,18 @@ def execute_query(**kwargs):
     return run_agentic_query(**kwargs)
 
 
+def _governed_hr(result):
+    from .hr_preset import TOOL
+    params = (result.get('plan') or {}).get('params') or {}
+    return result.get('tool') == TOOL and isinstance(params, dict) and params.get('version') == 2
+
+
 def _can_replay_result(user, result):
     """A cached report must obey current authorization, just like a new call."""
     if result.get("kind") in {"loan_question_help", "business_question_help"}:
         # Rediscover capabilities: tool schemas and role grants can change.
+        return False
+    if _governed_hr(result):
         return False
     tool_name = result.get("tool")
     if not tool_name:
@@ -76,6 +84,8 @@ def _can_replay_result(user, result):
         from .models import AgentTool
         from .mcp_gateway import _allowed
         record = AgentTool.objects.filter(name=tool_name, is_active=True).first()
+        if record and record.semantic_policy is not None:
+            return False
         if record and (record.requires_loan_scope or record.loan_access_mode in {'FIXED', 'APP', 'UI'}) and not current_access(user, result.get('loan_access')):
             return False
         return bool(record and _allowed(record, user))
@@ -94,6 +104,8 @@ def _response(body, status=200):
 
 
 def record_report_result(user, query, result):
+    if _governed_hr(result):
+        return result
     from .bangla_summary import remember_report
     result = remember_report(user, result)
     if result.get('summary_token') and result.get('report_context'):
@@ -151,6 +163,8 @@ def agentic_query_api(request):
                 previous = cache.get(cache_key)
                 if not previous or previous["fingerprint"] != fingerprint:
                     return _response({"ok": False, "error": "Idempotency key conflict. Use a new key for a new query."}, 409)
+                if previous.get('fresh_query_required'):
+                    return _response({'ok': False, 'error': 'Submit a fresh HR query with a new request key.'}, 409)
                 if previous.get("pending"):
                     return _response({"ok": False, "error": "This request is already running or its outcome is pending. Check the audit log before retrying."}, 409)
                 if previous["result"].get("kind") == "loan_question_help":
@@ -193,12 +207,17 @@ def agentic_query_api(request):
     status = result.pop("http_status", 200)
     try:
         from .whatsapp import remember_result
-        remember_result(request.user, result)
+        if not _governed_hr(result):
+            remember_result(request.user, result)
     except Exception:
         logger.warning("Report delivery snapshot unavailable")
     if cache_key:
         try:
-            cache.set(cache_key, {"fingerprint": fingerprint, "result": result, "status": status}, IDEMPOTENCY_TTL)
+            # Retain a conflict marker without storing governed HR rows.
+            saved = {'fingerprint': fingerprint, 'result': result, 'status': status}
+            if _governed_hr(result):
+                saved = {'fingerprint': fingerprint, 'fresh_query_required': True}
+            cache.set(cache_key, saved, IDEMPOTENCY_TTL)
         except Exception:
             # Keep the durable audit/result intact; never retry a dispatched tool here.
             logger.error("Agent idempotency result storage failed")

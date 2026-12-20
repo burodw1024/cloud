@@ -60,6 +60,9 @@ class BusinessModuleAdmin(admin.ModelAdmin):
 class AgentToolAdmin(admin.ModelAdmin):
     actions = ['load_hr_counts']
 
+    def get_readonly_fields(self, request, obj=None):
+        return () if request.user.is_superuser else ('semantic_policy',)
+
     def has_hr_import_permission(self, request):
         return request.user.is_superuser
 

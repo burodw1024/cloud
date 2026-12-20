@@ -2,6 +2,7 @@
 import json
 import re
 
+from .hr_intent import requested_plan
 from .hr_preset import TOOL, OPERATIONS, normalize
 
 ROUTES = {'overall': 'employee_total', 'gender': 'employee_gender_summary',
@@ -58,10 +59,11 @@ def compile_plan(policy, entry, plan, question):
         raise ValueError('Overall count covers all statuses.')
     if 'limit' in plan and ('order' not in plan or type(plan['limit']) is not int):
         raise ValueError('Ranking requires explicit order and integer limit.')
-    if 'category' in plan:
-        value = plan['category']
-        if not value.strip() or not re.search(r'(?<!\w)' + re.escape(value) + r'(?!\w)', question, re.I):
-            raise ValueError('Specify the exact category.')
+    supplied = dict(plan)
+    if 'category' in supplied:
+        supplied['category'] = supplied['category'].casefold()
+    if supplied != requested_plan(question):
+        raise ValueError('Plan does not match the complete question.')
     op = ROUTES[dimension]
     dataset = entry[op]
     expected = {'TOTAL_EMPLOYEES': 'count'}
@@ -78,17 +80,24 @@ def render(plan, raw, texts, policy, question):
     data = raw.get('structuredContent')
     if data is None and len(texts) == 1:
         data = json.loads(texts[0])
-    if not isinstance(data, dict) or any(data.get(k) for k in ('error', 'isError', 'truncated')):
-        raise ValueError('Invalid envelope')
+    part = data
+    for key in ('data', 'result', 'rows'):
+        if (not isinstance(part, dict) or part.get('error') or part.get('isError')
+                or part.get('ok', True) is not True or part.get('success', True) is not True
+                or part.get('truncated', False) is not False):
+            raise ValueError('Failed or incomplete HR response')
+        part = part.get(key)
+    if not isinstance(part, list) or not 1 <= len(part) <= policy['max_rows']:
+        raise ValueError('Empty or oversized HR report')
     dimension = plan['dimension']
     op = ROUTES[dimension]
     rows = normalize(data, op)['rows']
-    if len(rows) > policy['max_rows']:
-        raise ValueError('Report exceeds the reviewed input bound.')
     seen = set()
     for row in rows:
         label = row['CATEGORY']
-        if not isinstance(label, str) or not label.strip() or label.casefold() in seen:
+        if (not isinstance(label, str) or not 1 <= len(label) <= 80 or label.strip() != label
+                or not label.isprintable() or label.startswith(('=', '+', '-', '@'))
+                or label.casefold() in seen or row['TOTAL_EMPLOYEES'] > 2**53 - 1):
             raise ValueError('Invalid or duplicate group')
         seen.add(label.casefold())
     if 'category' in plan:
@@ -104,6 +113,11 @@ def render(plan, raw, texts, policy, question):
              'employment_status': 'চাকরির অবস্থা' if bn else 'Employment status'}.get(dimension)
     title = ('সব অবস্থার মোট কর্মী' if bn else 'Employees across all statuses') if not group else (
         group + (' — দলগুলোর মধ্যে একই কর্মী থাকতে পারে' if bn else ' — groups may overlap'))
+    if 'order' in plan:
+        direction = {'asc': ('ছোট থেকে বড়', 'ascending'), 'desc': ('বড় থেকে ছোট', 'descending')}
+        title += ' · ' + direction[plan['order']][0 if bn else 1]
+        if 'limit' in plan:
+            title += f" · {min(len(rows), plan['limit'])}/{len(rows)}"
     output = []
     for row in rows[:plan.get('limit')]:
         item = {group: row['CATEGORY']} if group else {}
@@ -118,7 +132,11 @@ def allowed_policies(user, allowed, datasets):
     policies = {}
     for tool in AgentTool.objects.filter(name__in=allowed, semantic_policy__isnull=False):
         policy = tool.semantic_policy
-        validate_policy(tool.name, policy)
+        try:
+            validate_policy(tool.name, policy)
+        except ValueError:
+            allowed.discard(tool.name)
+            continue
         if (not available(policy, datasets.get(tool.name))
                 or not user.groups.filter(name__in=policy['groups']).exists()):
             allowed.discard(tool.name)
