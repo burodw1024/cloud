@@ -139,6 +139,28 @@ class GovernedHRTests(TestCase):
             execute.assert_called_once()
             share.assert_not_called()
 
+    def test_direct_selection_with_financial_tools(self):
+        tools = [Tool(name=name, inputSchema={'type': 'object'})
+                 for name in ['loan-due-report', 'savings-report', TOOL]]
+        config = {'_policies': {TOOL: self.policy}}
+        select = async_to_sync(gateway._select_tool)
+        with patch.object(gateway, '_select_tool_once', new=AsyncMock()) as fallback:
+            for doc in json.loads((EXAMPLES / 'hr-starter.json').read_text())['datasets']:
+                for question in doc['examples']:
+                    message, (name, plan) = select(config, question, tools)
+                    self.assertEqual(message['selection_mode'], 'governed_hr')
+                    self.assertEqual(name, TOOL)
+                    args = compile_plan(self.policy, self.datasets[TOOL], plan, question)
+                    self.assertEqual(args, dict(operation=doc['operation'], params={}))
+            with self.assertRaises(gateway.GatewayError) as caught:
+                select(config, 'total employees', tools[:2])
+            self.assertEqual(caught.exception.code, 'hr_unavailable')
+            fallback.assert_not_awaited()
+            fallback.return_value = ({}, None)
+            select({}, 'total employees', tools)
+            select(config, 'loan report', tools)
+            self.assertEqual(fallback.await_count, 2)
+
     def test_gateway(self):
         @asynccontextmanager
         async def transport(*args, **kwargs):
@@ -160,9 +182,32 @@ class GovernedHRTests(TestCase):
             with self.assertRaises(gateway.GatewayError):
                 run(config, self.user, 'top 1 gender by employee count in Dhaka', {TOOL})
             session.call_tool.assert_not_awaited()
-            output = run(config, self.user, 'top 1 gender by employee count', {TOOL})
             parameters = model.await_args.args[1]['tools'][0]['function']['parameters']
             self.assertNotIn('operation', parameters['properties'])
+            model.reset_mock()
+            finance = [Tool(name=n, inputSchema={'type': 'object'})
+                       for n in ['loan-due-report', 'savings-report']]
+            session.list_tools.return_value = SimpleNamespace(tools=finance + [tool], nextCursor=None)
+            session.call_tool.return_value = CallToolResult(content=[], structuredContent={
+                'operation': 'employee_total', 'ok': True,
+                'data': {'result': {'truncated': False, 'rows': [{'TOTAL_EMPLOYEES': 7}]}}})
+            question = 'How many employees across all statuses?'
+            names = {TOOL, 'loan-due-report', 'savings-report'}
+            self.tool.requires_approval = True
+            self.tool.save()
+            pending = run(config, self.user, question, names)
+            self.assertTrue(pending['approval_required'])
+            session.call_tool.assert_not_awaited()
+            self.tool.requires_approval = False
+            self.tool.save()
+            total = run(config, self.user, question, names)
+            self.assertEqual(total['raw']['structuredContent']['rows'], [{'Employees': 7}])
+            session.call_tool.assert_awaited_once_with(TOOL, arguments={'operation': 'employee_total', 'params': {}})
+            session.call_tool.reset_mock()
+            session.call_tool.return_value = CallToolResult(content=[], structuredContent=self.response)
+            output = run(config, self.user, 'top 1 gender by employee count', {TOOL})
+            model.assert_not_awaited()
+            self.assertEqual(output['plan']['selection_mode'], 'governed_hr')
             self.assertEqual(output['raw']['structuredContent']['rows'], [{'Gender': 'F', 'Employees': 5}])
             self.assertEqual(output['plan']['params']['semantic_plan'], self.plan)
             SemanticDataset.objects.update(active=False)
