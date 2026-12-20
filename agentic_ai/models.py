@@ -131,6 +131,9 @@ class BusinessModule(models.Model):
 
 
 class AgentTool(models.Model):
+    semantic_policy = models.JSONField(null=True, blank=True, help_text=(
+        "Optional HR v2 policy. Restricts this tool to approved aggregate reports. "
+        "Leave blank for legacy operation routing."))
     module = models.ForeignKey(BusinessModule, null=True, blank=True,
                                on_delete=models.SET_NULL, related_name='tools')
     name = models.CharField(max_length=150, unique=True)
@@ -152,6 +155,11 @@ class AgentTool(models.Model):
         super().clean()
         if self.name != self.name.strip() or not self.name.strip():
             raise ValidationError({"name": "Use the exact nonempty gateway tool name without surrounding whitespace."})
+        from .semantic_engine import validate_policy
+        try:
+            validate_policy(self.name, self.semantic_policy)
+        except ValueError as exc:
+            raise ValidationError({'semantic_policy': str(exc)}) from exc
         codes = self.fixed_branch_codes
         if (not isinstance(codes, list) or len(codes) > 1000
                 or any(not isinstance(code, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,31}', code) for code in codes)

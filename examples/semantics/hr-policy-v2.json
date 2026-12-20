@@ -1,0 +1,6 @@
+{
+  "version": 2,
+  "groups": ["HR Analytics"],
+  "dimensions": ["overall", "gender", "employment_status"],
+  "max_rows": 100
+}
