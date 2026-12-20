@@ -566,7 +566,10 @@ async def _run(config, user, query, allowed_names):
                 arguments = compile_plan(policy, config['_datasets'][name], semantic_plan, query)
                 _validator(original_tools[name].inputSchema).validate(arguments)
             except (ValueError, ValidationError) as exc:
-                raise GatewayError('invalid_hr_plan', 'Choose an approved HR count and grouping.', 422) from exc
+                raise GatewayError('invalid_hr_plan', (
+                    'Could not verify the full question. Try “Count employees by gender”, '
+                    '“Show the top 2 employment statuses by employee count” or “মোট কর্মী কতজন?”'
+                ), 422) from exc
         from .native_loan_query import supports_native_query, validate_native_call, present_native_query
         selected_tool = next(tool for tool in tools if tool.name == name)
         native_query = supports_native_query(selected_tool, projection_tools)
@@ -652,8 +655,19 @@ async def _run(config, user, query, allowed_names):
         raw = result.model_dump(mode="json", by_alias=True, exclude_none=True)
         if len(json.dumps(raw).encode()) > MAX_RESULT_BYTES:
             raise GatewayError("response_too_large", "The tool result exceeded the response limit. Request a narrower report.")
-        if policy is not None and not await sync_to_async(_hr_access_current)(user, policy, dataset):
-            raise GatewayError('permission_denied', 'HR access changed. No report was displayed.', 403)
+        if policy is not None:
+            from .semantic_engine import render
+            if result.isError:
+                raise GatewayError("report_error", "The HR report failed.")
+            try:
+                texts = [item.text for item in result.content if item.type == "text"]
+                answer, report = render(semantic_plan, raw, texts, policy, query)
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                raise GatewayError("invalid_semantic_report", "No complete HR result could be verified.") from exc
+            if not await sync_to_async(_hr_access_current)(user, policy, dataset):
+                raise GatewayError('permission_denied', 'HR access changed. No report was displayed.', 403)
+            return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    "answer": answer, "raw": {"structuredContent": report}}
         if loan_grant:
             try:
                 with stage(state, 'scope_validation'):
@@ -716,11 +730,7 @@ async def _run(config, user, query, allowed_names):
         if dataset:
             from .semantic import present
             try:
-                if policy is not None:
-                    from .semantic_engine import render
-                    answer, report = render(semantic_plan, raw, texts, policy, query)
-                else:
-                    answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
+                answer, report = present(dataset, query, raw, texts, hr_operation=hr_operation)
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
@@ -841,7 +851,7 @@ def _cached_repeat_answer(key, user, allowed):
         if name not in allowed or name in protected_tools():
             return None
         record = AgentTool.objects.select_related("module").filter(name=name, is_active=True).first()
-        if (record and not record.requires_approval and not record.requires_loan_scope
+        if (record and record.semantic_policy is None and not record.requires_approval and not record.requires_loan_scope
                 and record.loan_access_mode == "SIGNED" and _allowed(record, user)):
             return result
     except Exception:

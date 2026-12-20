@@ -1,0 +1,44 @@
+"""Independent, whole-question checks for the aggregate HR pilot."""
+import re
+import unicodedata
+
+_TOTAL = {
+    'how many employees across all statuses', 'how many employees do we have',
+    'how many employees are there', 'how many employees', 'total employees',
+    'total employee count', 'what is the total number of employees',
+    'what is the total employee count', 'headcount', 'total headcount',
+    'মোট কর্মী কতজন', 'মোট জনবল কত', 'মোট কর্মী সংখ্যা কত',
+}
+_GROUPS = {
+    'gender': 'gender', 'genders': 'gender',
+    'employment status': 'employment_status', 'employment statuses': 'employment_status',
+    'লিঙ্গভিত্তিক কর্মী সংখ্যা কত': 'gender',
+    'লিঙ্গ অনুযায়ী কর্মী সংখ্যা কত': 'gender',
+    'চাকরির অবস্থা অনুযায়ী কর্মী সংখ্যা কত': 'employment_status',
+}
+_GROUPS = {unicodedata.normalize('NFC', key): value for key, value in _GROUPS.items()}
+
+
+def requested_plan(question):
+    """Refuse unaccounted words. A plan schema alone cannot detect omitted filters."""
+    text = ' '.join(unicodedata.normalize('NFC', question).casefold().split()).rstrip('?.।').strip()
+    text = re.sub(r'^(?:please )?(?:show (?:me )?|give me |list )?(?:the )?', '', text)
+    plan = {'metric': 'employee_count'}
+    if text in _TOTAL:
+        return dict(plan, dimension='overall')
+    if text in _GROUPS and text.endswith('কত'):
+        return dict(plan, dimension=_GROUPS[text])
+    rank = re.fullmatch(r'(top|bottom) ([1-9][0-9]{0,2}) (genders?|employment status(?:es)?) by employee count', text)
+    if rank:
+        return dict(plan, dimension=_GROUPS[rank[3]], limit=int(rank[2]),
+                    order='desc' if rank[1] == 'top' else 'asc')
+    grouped = re.fullmatch(
+        r'(?:count employees|employee counts?|employees|headcount) by (gender|employment status)'
+        r'(?: (?:in )?(ascending|descending)(?: order)?| for ([\w-]{1,80}))?', text)
+    if not grouped:
+        raise ValueError('Unsupported HR question')
+    if grouped[2]:
+        plan['order'] = 'asc' if grouped[2] == 'ascending' else 'desc'
+    if grouped[3]:
+        plan['category'] = grouped[3]
+    return dict(plan, dimension=_GROUPS[grouped[1]])

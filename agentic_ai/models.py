@@ -158,6 +158,9 @@ class AgentTool(models.Model):
         from .semantic_engine import validate_policy
         try:
             validate_policy(self.name, self.semantic_policy)
+            if (self.pk and self.is_active and self.semantic_policy is None
+                    and AgentTool.objects.filter(pk=self.pk, semantic_policy__isnull=False).exists()):
+                raise ValidationError('Disable this tool before clearing its HR policy.')
         except ValueError as exc:
             raise ValidationError({'semantic_policy': str(exc)}) from exc
         codes = self.fixed_branch_codes

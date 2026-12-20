@@ -38,7 +38,7 @@ their previous behavior until a policy is saved. Test first in staging.
    and confirm no dispatch. Review logs as sensitive business records.
 
 The model can request employee_count with overall, gender or employment_status.
-A grouped result can use an exact category label from the question, order asc
+A grouped result can use an exact single-token category label from the question, order asc
 or desc, and a limit with ordering. The gateway sends only the mapped operation
 and empty params. It requires an explicit successful operation and complete
 result (truncated false), validates counts, then filters and ranks locally.
@@ -48,6 +48,17 @@ Check the interpreted plan against the question. A model can misunderstand or
 omit constraints. Dates, cross-group breakdowns, arbitrary SQL and financial
 calculations are outside this pilot.
 
-To suspend access, disable the tool. Clearing Semantic policy restores legacy
+The governed gateway independently checks the entire question against supported
+phrases. A mismatch returns a clarification or validation error. Use the six
+starter examples or these patterns (change the number or exact label as needed).
+
+- Show employee counts by gender in descending order
+- Show the bottom 2 employment statuses by employee count
+- Count employees by employment status for ACTIVE
+
+Governed results are for immediate viewing. History, snapshot sharing and
+idempotency replay are disabled. Send a new request key to rerun. A superuser
+must disable the tool before clearing the policy in Django Admin. Review
+existing report exports separately. Clearing Semantic policy restores legacy
 routing and may expose additional active operations. Review those and the
 upstream permissions before clearing the policy or rolling back the application.

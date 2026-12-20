@@ -56,19 +56,88 @@ class GovernedHRTests(TestCase):
                 compile_plan(self.policy, self.datasets[TOOL], dict(self.plan, **delta), 'female')
         for key, operation in [('overall', 'employee_total'), ('employment_status', 'employee_status_summary')]:
             plan = dict(metric='employee_count', dimension=key)
-            self.assertEqual(compile_plan(self.policy, self.datasets[TOOL], plan, key),
+            self.assertEqual(compile_plan(self.policy, self.datasets[TOOL], plan, 'total employees' if key == 'overall' else 'count employees by employment status'),
                              dict(operation=operation, params={}))
+
+    def test_published_questions(self):
+        from agentic_ai.hr_intent import requested_plan
+        for doc in json.loads((EXAMPLES / 'hr-starter.json').read_text())['datasets']:
+            for question in doc['examples']:
+                with self.subTest(question=question):
+                    plan = requested_plan(question)
+                    args = compile_plan(self.policy, self.datasets[TOOL], plan, question)
+                    self.assertEqual(args, dict(operation=doc['operation'], params={}))
+
+    def test_question_constraints(self):
+        from agentic_ai.hr_intent import requested_plan
+        self.assertEqual(requested_plan('Show the top 2 employment statuses by employee count'),
+                         dict(metric='employee_count', dimension='employment_status', order='desc', limit=2))
+        self.assertEqual(requested_plan('Count employees by gender for FEMALE')['category'], 'female')
+        self.assertEqual(requested_plan('Show employee counts by gender in descending order')['order'], 'desc')
+        for question in ['top 2 genders by employee count', 'count employees by gender',
+                         'top 1 gender by employee count in Dhaka', 'active employees by gender',
+                         'শাখাভিত্তিক কর্মী সংখ্যা কত?', 'salary by gender', 'count employees by gender last year']:
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                compile_plan(self.policy, self.datasets[TOOL], self.plan, question)
+
+    def test_envelope(self):
+        import copy
+        for level in (0, 1, 2):
+            for key, value in [('success', False), ('error', 'failed'), ('truncated', True), ('ok', False)]:
+                envelope = copy.deepcopy(self.response)
+                data = envelope
+                for part in ['data', 'result'][:level]:
+                    data = data[part]
+                data[key] = value
+                with self.subTest(level=level, key=key), self.assertRaises(ValueError):
+                    render(self.plan, {'structuredContent': envelope}, [], self.policy, 'staff')
 
     def test_results(self):
         raw = {'structuredContent': self.response}
         _, report = render(dict(self.plan, category='M'), raw, [], self.policy, 'M')
         self.assertEqual(report['rows'], [{'Gender': 'M', 'Employees': 2}])
         result = self.response['data']['result']
-        for change in [dict(truncated=True), dict(rows=[result['rows'][0]] * 2),
+        for change in [dict(truncated=True), dict(rows=[]),
+                       dict(rows=[dict(GENDER='=foo', TOTAL_EMPLOYEES=10)]), dict(rows=[result['rows'][0]] * 2),
                        dict(rows=[dict(GENDER='F', TOTAL_EMPLOYEES=-1)])]:
             with self.assertRaises(ValueError):
                 render(self.plan, {'structuredContent': dict(self.response, data={
                     'result': dict(result, **change)})}, [], self.policy, 'staff')
+
+    def test_policy_removal_requires_disabled_tool(self):
+        from django.core.exceptions import ValidationError as InvalidPolicy
+        self.tool.semantic_policy = None
+        with self.assertRaises(InvalidPolicy):
+            self.tool.clean()
+        self.tool.is_active = False
+        self.tool.clean()
+
+    def test_no_replay_or_snapshot(self):
+        from agentic_ai.api import _can_replay_result, record_report_result
+        legacy = dict(tool=TOOL, plan={'intent': 'mcp_tool_call'})
+        self.assertFalse(_can_replay_result(self.user, legacy))
+        result = dict(tool=TOOL, plan={'intent': 'mcp_tool_call', 'params': {'version': 2}})
+        with patch('agentic_ai.bangla_summary.remember_report') as save:
+            self.assertIs(record_report_result(self.user, 'count', result), result)
+            save.assert_not_called()
+        AgentTool.objects.filter(pk=self.tool.pk).update(semantic_policy=None)
+        self.assertFalse(_can_replay_result(self.user, result))
+
+    def test_idempotency_never_replays_governed_rows(self):
+        self.client.force_login(self.user)
+        result = dict(ok=True, tool=TOOL, plan={'intent': 'mcp_tool_call', 'params': {'version': 2}},
+                      raw={'structuredContent': {'rows': [{'Employees': 12345}]}}, answer='Employees')
+        def send():
+            return self.client.post('/agentic/api/query/', data=json.dumps({'message': 'total employees'}),
+                                    content_type='application/json', HTTP_IDEMPOTENCY_KEY='hr-v2-check')
+        with (patch('agentic_ai.api.execute_query', return_value=result) as execute,
+              patch('agentic_ai.whatsapp.remember_result') as share):
+            self.assertEqual(send().status_code, 200)
+            second = send()
+            self.assertEqual(second.status_code, 409)
+            self.assertNotIn(b'12345', second.content)
+            execute.assert_called_once()
+            share.assert_not_called()
 
     def test_gateway(self):
         @asynccontextmanager
@@ -88,15 +157,31 @@ class GovernedHRTests(TestCase):
             call = {'function': {'name': 'mcp_tool_0', 'arguments': json.dumps(self.plan)}}
             model.return_value = {'choices': [{'message': {'tool_calls': [call]}}]}
             run = async_to_sync(gateway._run)
-            output = run(config, self.user, 'top gender', {TOOL})
+            with self.assertRaises(gateway.GatewayError):
+                run(config, self.user, 'top 1 gender by employee count in Dhaka', {TOOL})
+            session.call_tool.assert_not_awaited()
+            output = run(config, self.user, 'top 1 gender by employee count', {TOOL})
             parameters = model.await_args.args[1]['tools'][0]['function']['parameters']
             self.assertNotIn('operation', parameters['properties'])
             self.assertEqual(output['raw']['structuredContent']['rows'], [{'Gender': 'F', 'Employees': 5}])
             self.assertEqual(output['plan']['params']['semantic_plan'], self.plan)
             SemanticDataset.objects.update(active=False)
-            self.assertEqual(run(config, self.user, 'staff', {TOOL})['status'], 'blocked')
+            self.assertEqual(run(config, self.user, 'top 1 gender by employee count', {TOOL})['status'], 'blocked')
             SemanticDataset.objects.update(active=True)
             self.user.groups.clear()
-            self.assertEqual(run(config, self.user, 'staff', {TOOL})['status'], 'blocked')
+            self.assertEqual(run(config, self.user, 'top 1 gender by employee count', {TOOL})['status'], 'blocked')
             session.call_tool.assert_awaited_once_with(TOOL, arguments={
                 'operation': 'employee_gender_summary', 'params': {}})
+
+            self.user.groups.add(Group.objects.get(name='HR Analytics'))
+
+            async def revoke(*args, **kwargs):
+                from asgiref.sync import sync_to_async
+                await sync_to_async(self.user.groups.clear)()
+                return session.call_tool.return_value
+
+            session.call_tool.side_effect = revoke
+            with self.assertRaises(gateway.GatewayError) as caught:
+                run(config, self.user, 'top 1 gender by employee count', {TOOL})
+            self.assertEqual(caught.exception.code, 'permission_denied')
+            self.assertEqual(session.call_tool.await_count, 2)
