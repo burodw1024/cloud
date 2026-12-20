@@ -283,6 +283,21 @@ async def _model_response(config, payload):
 
 
 async def _select_tool(config, query, tools):
+    from .hr_intent import requested_plan
+    from .hr_preset import TOOL as hr_tool
+
+    # Only select here. The common dispatch path still validates the policy,
+    # active operation, live MCP schema, permissions, approval and audit.
+    if hr_tool in config.get('_policies', {}):
+        try:
+            plan = requested_plan(query)
+        except ValueError:
+            pass  # Unrecognized wording still goes through normal selection.
+        else:
+            if not any(tool.name == hr_tool for tool in tools):
+                raise GatewayError('hr_unavailable', 'HR reporting is unavailable in this session.', 503)
+            return {'selection_mode': 'governed_hr'}, (hr_tool, plan)
+
     from .business_question_help import is_savings_report_request, is_savings_report_tool
     if is_savings_report_request(query):
         # Narrow only the already-authorized catalog. Message delivery and loan
