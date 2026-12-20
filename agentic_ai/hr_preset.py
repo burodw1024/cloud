@@ -2,7 +2,7 @@
 from django.db import transaction
 from .models import AgentTool, SemanticDataset
 
-TOOL = 'oracle_hr_analytics'
+TOOL = 'oracle-hr-analytics'
 OPERATIONS = {'employee_total': None, 'employee_gender_summary': 'GENDER',
               'employee_status_summary': 'EMPSTATUS'}
 TITLE = 'HR employee counts'
@@ -12,7 +12,7 @@ TITLE = 'HR employee counts'
 def load_hr(tool_id):
     tool = AgentTool.objects.select_for_update().get(pk=tool_id)
     if tool.name != TOOL:
-        raise ValueError('Select oracle_hr_analytics only.')
+        raise ValueError('Select oracle-hr-analytics only.')
     dataset, created = SemanticDataset.objects.get_or_create(tool=tool, operation='', defaults={
         'title': TITLE, 'active': False,
         'grain': 'One distinct employee count overall (all statuses) or per gender or employment status.',

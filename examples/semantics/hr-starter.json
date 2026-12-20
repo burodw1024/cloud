@@ -2,7 +2,7 @@
   "version": 1,
   "datasets": [
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_total",
       "title": "Employee Total",
@@ -37,7 +37,7 @@
       ]
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_gender_summary",
       "title": "Employee Gender Summary",
@@ -65,7 +65,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_status_summary",
       "title": "Employee Status Summary",

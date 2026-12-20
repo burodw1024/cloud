@@ -2,7 +2,7 @@
   "version": 1,
   "datasets": [
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "database_time",
       "title": "Database Time",
@@ -23,7 +23,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_total",
       "title": "Employee Total",
@@ -58,7 +58,7 @@
       ]
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "hr_dashboard",
       "title": "Hr Dashboard",
@@ -127,7 +127,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_by_id",
       "title": "Employee By Id",
@@ -203,7 +203,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_by_code",
       "title": "Employee By Code",
@@ -279,7 +279,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_by_branch",
       "title": "Employee By Branch",
@@ -337,7 +337,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_by_designation",
       "title": "Employee By Designation",
@@ -389,7 +389,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_search_by_name",
       "title": "Employee Search By Name",
@@ -447,7 +447,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_full_details",
       "title": "Employee Full Details",
@@ -559,7 +559,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_status_summary",
       "title": "Employee Status Summary",
@@ -587,7 +587,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_gender_summary",
       "title": "Employee Gender Summary",
@@ -615,7 +615,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_designation_summary",
       "title": "Employee Designation Summary",
@@ -642,7 +642,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_workspace_summary",
       "title": "Employee Workspace Summary",
@@ -669,7 +669,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_branch_summary",
       "title": "Employee Branch Summary",
@@ -702,7 +702,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_branch_gender_summary",
       "title": "Employee Branch Gender Summary",
@@ -741,7 +741,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_designation_gender_summary",
       "title": "Employee Designation Gender Summary",
@@ -774,7 +774,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_branch_status_summary",
       "title": "Employee Branch Status Summary",
@@ -813,7 +813,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_division_summary",
       "title": "Employee Division Summary",
@@ -846,7 +846,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_zone_summary",
       "title": "Employee Zone Summary",
@@ -885,7 +885,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_area_summary",
       "title": "Employee Area Summary",
@@ -918,7 +918,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_count_by_status",
       "title": "Employee Count By Status",
@@ -946,7 +946,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_count_by_gender",
       "title": "Employee Count By Gender",
@@ -974,7 +974,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_count_by_branch",
       "title": "Employee Count By Branch",
@@ -1002,7 +1002,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_count_by_designation",
       "title": "Employee Count By Designation",
@@ -1030,7 +1030,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_filtered_count",
       "title": "Employee Filtered Count",
@@ -1070,7 +1070,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "top_branches_by_employee",
       "title": "Top Branches By Employee",
@@ -1110,7 +1110,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "top_designations",
       "title": "Top Designations",
@@ -1144,7 +1144,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_type_list",
       "title": "Employee Type List",
@@ -1183,7 +1183,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_profile_count",
       "title": "Employee Profile Count",
@@ -1204,7 +1204,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_missing_profile",
       "title": "Employee Missing Profile",
@@ -1225,7 +1225,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_event_summary",
       "title": "Employee Event Summary",
@@ -1252,7 +1252,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_event_count",
       "title": "Employee Event Count",
@@ -1280,7 +1280,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_education_summary",
       "title": "Employee Education Summary",
@@ -1307,7 +1307,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_education_count",
       "title": "Employee Education Count",
@@ -1335,7 +1335,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "employee_missing_education",
       "title": "Employee Missing Education",
@@ -1356,7 +1356,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "branch_total",
       "title": "Branch Total",
@@ -1377,7 +1377,7 @@
       "synonyms": []
     },
     {
-      "tool": "oracle_hr_analytics",
+      "tool": "oracle-hr-analytics",
       "domain": "HR",
       "operation": "branch_hierarchy",
       "title": "Branch Hierarchy",

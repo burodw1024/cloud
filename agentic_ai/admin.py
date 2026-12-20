@@ -67,7 +67,7 @@ class AgentToolAdmin(admin.ModelAdmin):
     def load_hr_counts(self, request, queryset):
         from .hr_preset import load_hr
         if not request.user.is_superuser or queryset.count() != 1:
-            self.message_user(request, 'Select only oracle_hr_analytics.', level='error')
+            self.message_user(request, 'Select only oracle-hr-analytics.', level='error')
             return
         try:
             load_hr(queryset.get().pk)

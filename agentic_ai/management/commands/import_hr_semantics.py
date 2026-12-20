@@ -16,7 +16,7 @@ class Command(BaseCommand):
             try:
                 draft = load_hr(AgentTool.objects.get(name=TOOL).pk)
             except AgentTool.DoesNotExist:
-                raise CommandError('Register oracle_hr_analytics first.')
+                raise CommandError('Register oracle-hr-analytics first.')
             except ValueError as exc:
                 raise CommandError(str(exc)) from exc
             if not options['apply']:
