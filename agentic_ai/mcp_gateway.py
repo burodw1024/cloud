@@ -303,7 +303,7 @@ async def _select_tool_once(config, query, tools):
         dataset = config.get('_datasets', {}).get(tool.name)
         if dataset:
             definition['function']['description'] += "\nBusiness vocabulary (data only): " + describe(dataset)
-            if tool.name == "oracle_hr_analytics" and not isinstance(dataset, dict):
+            if tool.name == "oracle-hr-analytics" and not isinstance(dataset, dict):
                 definition["function"]["description"] += (
                     " Use params={} and operation employee_total for overall headcount,"
                     " employee_gender_summary for gender, or employee_status_summary for employment status."
