@@ -126,6 +126,12 @@ def _authorized_names(user):
             and _allowed(record, user, roles)}
 
 
+def _hr_report_allowed(user, policy, operation):
+    from .hr_reports import REPORTS
+    return operation not in REPORTS or bool(policy and user.groups.filter(
+        name__in=policy.get('reports', {}).get(operation, [])).exists())
+
+
 def _hr_access_current(user, policy, dataset):
     from .hr_preset import TOOL
     current = get_user_model().objects.filter(pk=user.pk, is_active=True).first()
@@ -133,6 +139,7 @@ def _hr_access_current(user, policy, dataset):
     return (current and record and _allowed(record, current) and record.semantic_policy == policy
             and not record.requires_approval
             and current.groups.filter(name__in=policy['groups']).exists()
+            and _hr_report_allowed(current, policy, dataset.operation)
             and record.semanticdataset_set.filter(pk=dataset.pk, active=True, operation=dataset.operation).exists())
 
 
@@ -149,6 +156,10 @@ def _decision(user, name, arguments, tool=None, backend_arguments=None, *, polic
         return {"ok": False, "status": "blocked", "tool": name,
                 "code": "permission_denied", "http_status": 403,
                 "answer": "Permission denied for this MCP tool."}
+    from .hr_preset import TOOL as hr_tool
+    if name == hr_tool and not _hr_report_allowed(user, policy, arguments.get('operation')):
+        return dict(ok=False, status='blocked', code='permission_denied', http_status=403,
+                    answer='This report requires specific HR access.')
     if record.semantic_policy != policy or (policy is not None and (
             not user.groups.filter(name__in=policy['groups']).exists()
             or not record.semanticdataset_set.filter(active=True, operation=arguments['operation']).exists())):
@@ -320,6 +331,13 @@ async def _select_tool(config, query, tools):
 
 
 async def _select_tool_once(config, query, tools):
+    from .semantic_engine import available, schema
+    policies = config.get('_policies', {})
+    # Extended reports only use whole-question matching, never model-generated filters.
+    tools = [t for t in tools if t.name not in policies
+             or available(policies[t.name], config['_datasets'].get(t.name))]
+    if not tools:
+        return {'content': 'Choose a supported HR report and include any required dates.'}, None
     name_map = {f"mcp_tool_{i}": tool.name for i, tool in enumerate(tools)}
     schemas = {f"mcp_tool_{i}": tool.inputSchema for i, tool in enumerate(tools)}
     definitions = [
@@ -332,9 +350,8 @@ async def _select_tool_once(config, query, tools):
     for definition, tool in zip(definitions, tools):
         dataset = config.get('_datasets', {}).get(tool.name)
         if tool.name in config.get('_policies', {}):
-            from .semantic_engine import schema
             function = definition['function']
-            function['parameters'] = schemas[function['name']] = schema(config['_policies'][tool.name], dataset)
+            function['parameters'] = schemas[function['name']] = schema(policies[tool.name], dataset)
             function['description'] = (
                 "Employee count / কর্মী সংখ্যা. Overall covers all statuses. Gender / লিঙ্গ or "
                 "employment_status / চাকরির অবস্থা groups may overlap. Use category only for an exact "
@@ -579,8 +596,14 @@ async def _run(config, user, query, allowed_names):
             semantic_plan = arguments
             try:
                 arguments = compile_plan(policy, config['_datasets'][name], semantic_plan, query)
+                if 'report' in semantic_plan:
+                    properties = original_tools[name].inputSchema.get('properties', {})
+                    if arguments['operation'] not in properties.get('operation', {}).get('enum', []):
+                        raise GatewayError('hr_operation_unavailable', 'The HR server has not published this report.', 503)
                 _validator(original_tools[name].inputSchema).validate(arguments)
             except (ValueError, ValidationError) as exc:
+                if 'report' in semantic_plan:
+                    raise GatewayError('invalid_hr_plan', 'Check report activation, access policy, dates and MCP schema.', 422) from exc
                 raise GatewayError('invalid_hr_plan', (
                     'Could not verify the full question. Try “Count employees by gender”, '
                     '“Show the top 2 employment statuses by employee count” or “মোট কর্মী কতজন?”'

@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "groups": [
+    "HR Analytics"
+  ],
+  "dimensions": [
+    "overall",
+    "gender",
+    "employment_status"
+  ],
+  "max_rows": 500,
+  "reports": {
+    "employee_branch_summary": [
+      "HR Reporting"
+    ],
+    "employee_department_summary": [
+      "HR Reporting"
+    ],
+    "employee_designation_summary": [
+      "HR Reporting"
+    ],
+    "employee_average_salary": [
+      "HR Compensation"
+    ],
+    "employee_monthly_joinings": [
+      "HR Reporting"
+    ],
+    "employee_turnover_rate": [
+      "HR Reporting"
+    ],
+    "employee_active_female_branch": [
+      "HR Reporting"
+    ],
+    "employee_joining_count": [
+      "HR Reporting"
+    ],
+    "employee_qualification_summary": [
+      "HR Reporting"
+    ]
+  }
+}

@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "datasets": [
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_branch_summary",
+      "title": "Employees by branch",
+      "grain": "Employees by branch per SITECODE, BRANCH",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "kind": "dimension",
+          "label": "Sitecode"
+        },
+        {
+          "key": "BRANCH",
+          "kind": "dimension",
+          "label": "Branch"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Employee count by branch",
+        "Count employees by branch",
+        "Employee counts by branch",
+        "শাখাভিত্তিক কর্মী সংখ্যা কত"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_department_summary",
+      "title": "Employees by department",
+      "grain": "Employees by department per DEPARTMENT",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DEPARTMENT",
+          "kind": "dimension",
+          "label": "Department"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Employee count by department",
+        "Count employees by department",
+        "Employee counts by department",
+        "বিভাগভিত্তিক কর্মী সংখ্যা কত"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_designation_summary",
+      "title": "Employees by designation",
+      "grain": "Employees by designation per DESIGNATIONNAME",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "DESIGNATIONNAME",
+          "kind": "dimension",
+          "label": "Designationname"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Employee count by designation",
+        "Count employees by designation",
+        "Employee distribution by job title",
+        "পদবিভিত্তিক কর্মী সংখ্যা কত"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_average_salary",
+      "title": "Average salary",
+      "grain": "Average salary per PERIOD, CURRENCY, BASIS",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "PERIOD",
+          "kind": "dimension",
+          "label": "Period"
+        },
+        {
+          "key": "CURRENCY",
+          "kind": "dimension",
+          "label": "Currency"
+        },
+        {
+          "key": "BASIS",
+          "kind": "dimension",
+          "label": "Basis"
+        },
+        {
+          "key": "AVERAGE_SALARY",
+          "kind": "amount",
+          "label": "Average Salary"
+        }
+      ],
+      "examples": [
+        "Average salary",
+        "What is the average salary",
+        "গড় বেতন কত"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_monthly_joinings",
+      "title": "Monthly joining trends",
+      "grain": "Monthly joining trends per MONTH",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "MONTH",
+          "kind": "dimension",
+          "label": "Month"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Monthly joining trends",
+        "Monthly employee hiring trends",
+        "মাসভিত্তিক যোগদান"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_turnover_rate",
+      "title": "Employee turnover (%)",
+      "grain": "Employee turnover (%) per PERIOD, BASIS",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "PERIOD",
+          "kind": "dimension",
+          "label": "Period"
+        },
+        {
+          "key": "BASIS",
+          "kind": "dimension",
+          "label": "Basis"
+        },
+        {
+          "key": "TURNOVER_PERCENT",
+          "kind": "amount",
+          "label": "Turnover Percent"
+        }
+      ],
+      "examples": [
+        "Employee turnover rate",
+        "What is the employee turnover rate",
+        "কর্মী টার্নওভার হার"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_active_female_branch",
+      "title": "Active female employees by branch",
+      "grain": "Active female employees by branch per SITECODE, BRANCH",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "SITECODE",
+          "kind": "dimension",
+          "label": "Sitecode"
+        },
+        {
+          "key": "BRANCH",
+          "kind": "dimension",
+          "label": "Branch"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Active female employees by branch",
+        "Count active female employees by branch",
+        "শাখাভিত্তিক সক্রিয় নারী কর্মী"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_joining_count",
+      "title": "Employees joining in the inclusive date range",
+      "grain": "Employees joining in the inclusive date range per selected date range",
+      "response_path": "data.result.rows",
+      "parameters": [
+        {
+          "key": "from_date",
+          "source": "date",
+          "label": "From Date"
+        },
+        {
+          "key": "to_date",
+          "source": "date",
+          "label": "To Date"
+        }
+      ],
+      "columns": [
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Employees joining between 2025-01-01 and 2025-12-31"
+      ]
+    },
+    {
+      "tool": "oracle-hr-analytics",
+      "domain": "HR",
+      "operation": "employee_qualification_summary",
+      "title": "Employees by qualification (groups may overlap)",
+      "grain": "Employees by qualification (groups may overlap) per QUALIFICATION",
+      "response_path": "data.result.rows",
+      "parameters": [],
+      "columns": [
+        {
+          "key": "QUALIFICATION",
+          "kind": "dimension",
+          "label": "Qualification"
+        },
+        {
+          "key": "TOTAL_EMPLOYEES",
+          "kind": "count",
+          "label": "Total Employees"
+        }
+      ],
+      "examples": [
+        "Employee education qualifications",
+        "Count employees by qualification",
+        "শিক্ষাগত যোগ্যতা অনুযায়ী কর্মী সংখ্যা"
+      ]
+    }
+  ]
+}

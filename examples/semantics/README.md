@@ -62,3 +62,86 @@ must disable the tool before clearing the policy in Django Admin. Review
 existing report exports separately. Clearing Semantic policy restores legacy
 routing and may expose additional active operations. Review those and the
 upstream permissions before clearing the policy or rolling back the application.
+
+## Extended HR reports (optional)
+
+Deploy both sides in staging before enabling any new report. These are aggregate
+reports only. The existing three operations remain available with the original
+policy. Each additional operation requires a reviewed dataset, explicit policy
+entry, group membership and matching MCP schema. The two overlapping operations
+in hr-full.json (branch and designation) now require governance when used.
+Export existing drafts first. Do not replace active definitions without review.
+
+### Oracle and MCP setup
+
+The Python modules agentic_ai/hr_reports.py and agentic_ai/hr_oracle_adapter.py
+are a reference adapter for the existing synchronous Oracle MCP handler.
+They use only the standard library and the supplied DB-API connection.
+Deploy them together as a package on the MCP host. The Django deployment
+alone cannot change the tool published by that host.
+
+1. Have the DBA map the fixed VIEWS in hr_oracle_adapter.py to approved,
+   read-only Oracle views or synonyms. Use the exact uppercase columns in
+   hr-extended.json. Each group must be unique. Provide SITECODE as text
+   to preserve leading zeroes. MONTH is YYYY-MM. Use distinct employee
+   counts per group. Qualification groups may overlap. The active female
+   branch view must apply both predicates to the same employee using the
+   organization's approved codes. Never combine separate marginal totals.
+2. The date report requires HR_RPT_JOININGS(EMPLOYEE_ID, JOINED_ON) with
+   business-local Oracle DATE values. The static query counts distinct IDs
+   from the start through the end date inclusive (maximum 366 days).
+   No names or individual qualifications are returned.
+3. Keep salary and turnover out of the allowlist until HR approves the pay
+   basis, currency, eligible population, turnover numerator and denominator,
+   periods and disclosure thresholds. The views must perform the approved
+   aggregation and suppression. Return PERIOD and BASIS labels with each
+   measure, a currency code for salary and percentage points for turnover.
+   Never expose these views to a shared principal without appropriate upstream
+   access controls. If identity cannot be verified, keep sensitive operations off.
+4. Register input_schema(allowed_operations) for oracle-hr-analytics. Derive
+   allowed_operations from trusted server authorization on every call. Start
+   with BASE_OPERATIONS and add only reviewed names. Pass the same allowlist
+   to dispatch, e.g.
+
+    from agentic_ai.hr_oracle_adapter import dispatch, input_schema
+
+    schema = input_schema(allowed_operations)
+    result = dispatch(connection, operation, params,
+                      allowed_operations=allowed_operations,
+                      original_handler=existing_hr_handler)
+
+Return result as MCP structuredContent. Retain existing authentication,
+auditing, timeouts, cancellation and connection cleanup. Refresh gateway
+discovery and verify the operation enum and date parameter schema. The adapter
+rejects empty or oversized responses and never returns a partial report.
+
+### Django setup
+
+1. Import hr-extended.json as inactive datasets through Semantic datasets.
+   Review the preview, apply and activate only operations published upstream.
+2. In Agent tools, retain the current version 2 policy, groups and dimensions.
+   Copy only the approved entries of the reports object from
+   hr-policy-extended.json, replacing example group names with real authorized
+   Django groups. Each report requires membership in one base group AND one
+   of its specified report groups, in addition to tool permission. Scope must
+   cover all returned rows. The current max_rows still applies (maximum 500).
+3. Test the exact questions in each imported definition. For example, use
+   “Employees joining between 2025-01-01 and 2025-12-31”. Substitute actual
+   dates. Compare with trusted HR totals and confirm a user outside the
+   report group cannot execute it. No branch isolation is added by this change.
+4. To withdraw a report, remove its policy entry, deactivate its dataset and
+   withdraw upstream authorization. Keep the existing policy and starter
+   reports in place.
+
+### NiFi transport option
+
+For a NiFi SQL catalog, use agentic_ai.hr_nifi.dispatch_nifi in place of the
+direct Oracle dispatch function. Publish input_schema from hr_oracle_adapter
+with the same server-authorized operation set. Supply an authenticated
+invoke(operation, params) callback returning a decoded object containing
+ok, operation, data.result.rows and data.result.truncated. The callback must
+reject failed, partial, paginated or mismatched replies. Never accept SQL,
+connection details or the operation allowlist from the model. Preserve the
+existing handler's authentication, scope checks, timeout and audit trail.
+The active count aliases filter employee_status_summary to Regular. The
+active female breakdown uses Regular and Female on the same detail row.
