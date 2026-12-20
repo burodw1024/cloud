@@ -3,6 +3,7 @@ import json
 import re
 
 from .hr_intent import requested_plan
+from .hr_reports import REPORTS, compile_extended, extended_result
 from .hr_preset import TOOL, OPERATIONS, normalize
 
 ROUTES = {'overall': 'employee_total', 'gender': 'employee_gender_summary',
@@ -13,10 +14,18 @@ def validate_policy(name, policy):
     if policy is None:
         return
     if (name != TOOL or not isinstance(policy, dict)
-            or set(policy) != {'version', 'dimensions', 'max_rows', 'groups'}
+            or set(policy) - {'reports'} != {'version', 'dimensions', 'max_rows', 'groups'}
             or type(policy['version']) is not int or policy['version'] != 2
             or type(policy['max_rows']) is not int or not 1 <= policy['max_rows'] <= 500):
         raise ValueError('Expected HR policy version 2 with dimensions, groups and max_rows (1–500).')
+    reports = policy.get('reports', {})
+    if not isinstance(reports, dict) or reports.keys() - REPORTS.keys():
+        raise ValueError('Unknown HR report')
+    for groups in reports.values():
+        if (not isinstance(groups, list) or not groups
+                or any(not isinstance(g, str) or not g.strip() or g != g.strip() for g in groups)
+                or len(set(groups)) != len(groups)):
+            raise ValueError('Each HR report requires a list of authorized groups.')
     for key in ('groups', 'dimensions'):
         items = policy[key]
         if (not isinstance(items, list) or not items or
@@ -53,6 +62,10 @@ def schema(policy, entry):
 
 def compile_plan(policy, entry, plan, question):
     from jsonschema import validate
+    if isinstance(plan, dict) and 'report' in plan:
+        if plan != requested_plan(question):
+            raise ValueError('Question and report differ')
+        return compile_extended(policy, entry, plan)
     validate(plan, schema(policy, entry))
     dimension = plan['dimension']
     if dimension == 'overall' and set(plan) != {'metric', 'dimension'}:
@@ -89,6 +102,8 @@ def render(plan, raw, texts, policy, question):
         part = part.get(key)
     if not isinstance(part, list) or not 1 <= len(part) <= policy['max_rows']:
         raise ValueError('Empty or oversized HR report')
+    if 'report' in plan:
+        return extended_result(plan, data, part)
     dimension = plan['dimension']
     op = ROUTES[dimension]
     rows = normalize(data, op)['rows']
@@ -137,7 +152,10 @@ def allowed_policies(user, allowed, datasets):
         except ValueError:
             allowed.discard(tool.name)
             continue
-        if (not available(policy, datasets.get(tool.name))
+        entry = datasets.get(tool.name)
+        extras = (isinstance(entry, dict) and '' not in entry
+                  and bool(entry.keys() & policy.get('reports', {}).keys()))
+        if (not (available(policy, entry) or extras)
                 or not user.groups.filter(name__in=policy['groups']).exists()):
             allowed.discard(tool.name)
         else:

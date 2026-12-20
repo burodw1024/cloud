@@ -23,6 +23,10 @@ def requested_plan(question):
     """Refuse unaccounted words. A plan schema alone cannot detect omitted filters."""
     text = ' '.join(unicodedata.normalize('NFC', question).casefold().split()).rstrip('?.।').strip()
     text = re.sub(r'^(?:please )?(?:show (?:me )?|give me |list )?(?:the )?', '', text)
+    from .hr_reports import extended_plan
+    extra = extended_plan(text)
+    if extra:
+        return extra
     plan = {'metric': 'employee_count'}
     if text in _TOTAL:
         return dict(plan, dimension='overall')
