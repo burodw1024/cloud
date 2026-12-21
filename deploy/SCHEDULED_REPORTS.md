@@ -12,15 +12,16 @@ time in Asia/Dhaka, and choose an available destination.
 - **WhatsApp, Gmail, Outlook, Viber** send a text summary to a selected
   approved recipient. Provider acceptance and delivery are different states.
 
-Private Superset also accepts “Average salary” and “গড় বেতন কত?” with the
-active extended HR dataset, live MCP operation, policy and compensation group.
-This creates a private Superset snapshot in the dashboard export library,
-not a reusable report run. Remove the export when no longer needed.
-Other HR queries and delivery destinations remain excluded.
+At run time the gateway discovers the same authorized tools and uses the same
+selector and argument validation as an interactive request. A selection alone
+does not authorize background execution. Financial reports require a verified
+branch grant. Governed HR aggregates require the active dataset, policy,
+operation access and private Superset. Check the dashboard export library for
+these private snapshots. They do not enter ordinary report history. Remove
+exports in Superset when no longer needed, including after access revocation.
+Other calls without a report grant cannot execute unattended.
 
-For scoped loan and savings
-reports, the worker filters the tool catalog for report tools and requires a
-verified application, fixed or signed branch grant before dispatch. Permissions
+Permissions
 and destination access are checked again when the report runs. Pending work can
 be cancelled. Dispatched work is deliberately not retried automatically, since
 publication or delivery may already have happened. Check report history, User

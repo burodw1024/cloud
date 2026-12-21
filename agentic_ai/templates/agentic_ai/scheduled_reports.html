@@ -8,7 +8,7 @@
 <main class="studio-shell">
 <h1>Scheduled requests</h1>
 {% if user.is_superuser %}<p><a href="{% url 'agentic_ai:schedule_operations' %}">Scheduler operations</a></p>{% endif %}
-<p>For loans and savings, specify a branch and report dates. Authorized HR users can schedule “Average salary” or “গড় বেতন কত?” for private Superset only. Check the dashboard export library after publication.</p>
+<p>Enter a complete question as in chat. The app selects the tool at run time. Include required branch and date filters. Governed HR aggregates require private Superset. Check the dashboard export library after publication.</p>
 <div class="studio-grid">
 <section class="studio-card">
 <h2>Schedule a report</h2>

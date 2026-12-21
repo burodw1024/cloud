@@ -108,8 +108,10 @@ class ExtendedHRTests(TestCase):
             self.assertEqual(caught.exception.code, 'hr_operation_unavailable')
             tool.inputSchema = input_schema(BASE_OPERATIONS | set(REPORTS))
             self.assertEqual(run(self.config, self.user, 'Average salary', {TOOL})['status'], 'blocked')
-            scheduled = dict(self.config, scheduled=True)
-            self.assertEqual(run(scheduled, self.user, "Total employees", {TOOL})["code"], "no_tools")
+            scheduled = dict(self.config, scheduled=True, scheduled_destination="superset")
+            with self.assertRaises(gateway.GatewayError) as denied:
+                run(dict(scheduled, scheduled_destination='gmail'), self.user, 'Employee count by branch', {TOOL})
+            self.assertEqual(denied.exception.code, 'scheduled_hr_destination')
             self.assertEqual(run(scheduled, self.user, 'গড় বেতন কত?', {TOOL})['status'], 'blocked')
             session.call_tool.assert_not_awaited()
             self.user.groups.add(Group.objects.create(name='HR Compensation'))
@@ -120,13 +122,27 @@ class ExtendedHRTests(TestCase):
                 response = run_report(self.conn, op, params, allowed_operations={op})
                 session.call_tool.return_value = CallToolResult(content=[], structuredContent=response)
                 result = run(self.config, self.user, spec.questions[0], {TOOL})
-                if op == SALARY:
-                    for question in ("average salary", "গড় বেতন কত?"):
+                for question in (*spec.questions, *(['গড় বেতন কত?'] if op == SALARY else [])):
+                    with self.subTest(scheduled_question=question):
+                        interactive = run(self.config, self.user, question, {TOOL})
                         scheduled_result = run(scheduled, self.user, question, {TOOL})
-                        self.assertEqual(scheduled_result["raw"], result["raw"])
+                        self.assertEqual(scheduled_result, interactive)
+                        self.assertEqual(scheduled_result['tool'], TOOL)
+                        session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
                 self.assertTrue(result['ok'])
                 session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
             model.assert_not_called()
+            # An unrelated tool stays visible to the common selector, but
+            # selecting it must never dispatch it from a background job.
+            other = Tool(name='unrelated', inputSchema={'type': 'object', 'properties': {}})
+            session.list_tools.return_value = SimpleNamespace(tools=[tool, other], nextCursor=None)
+            session.call_tool.reset_mock()
+            with patch.object(gateway, '_select_tool', return_value=({}, (other.name, {}))) as select:
+                with self.assertRaises(gateway.GatewayError) as blocked:
+                    run(scheduled, self.user, 'other request', {TOOL, other.name})
+                self.assertEqual(blocked.exception.code, 'scheduled_report_required')
+                self.assertEqual({t.name for t in select.call_args.args[2]}, {TOOL, other.name})
+            session.call_tool.assert_not_awaited()
 
     def test_active_and_bangla_range(self):
         for question in ('How many active employees?', 'মোট সক্রিয় কর্মী কতজন?'):
@@ -167,7 +183,7 @@ class ExtendedHRTests(TestCase):
         self.user.is_staff = self.user.is_superuser = True
         self.user.save()
         job = SimpleNamespace(user_id=self.user.pk, question='গড় বেতন কত?', destination='superset', recipient='')
-        result = dict(ok=True, tool_executed=True, tool=TOOL,
+        result = dict(ok=True, tool_executed=True, tool=TOOL, answer="Average salary",
                       plan={'params': dict(version=2, operation=SALARY, params={})},
                       raw={'structuredContent': {'columns': list(REPORTS[SALARY].columns),
                            'rows': [dict(PERIOD='2026-11', CURRENCY='BDT', BASIS='Gross', AVERAGE_SALARY='123.45')]}})
@@ -183,13 +199,14 @@ class ExtendedHRTests(TestCase):
             self.user.groups.add(group)
             job.destination = 'history'
             self.assertEqual(schedules.execute(job, lambda: False)[0], 'failed')
-            query.assert_not_called()
+            publish.assert_not_called()
+            self.assertEqual(query.call_args.kwargs['scheduled_destination'], 'history')
             job.destination = 'superset'
             self.assertEqual(schedules.execute(job, lambda: False)[0], 'ready')
             publish.assert_called_once()
             cache_report.assert_not_called()
             export = DashboardExport.objects.get()
-            self.assertEqual(export.source, {'tool': TOOL, 'scheduled_salary': True})
+            self.assertEqual(export.source, {'tool': TOOL, 'scheduled_hr_operation': SALARY})
             self.assertTrue(studio.current_authorization(self.user.pk, export.source))
             self.user.groups.remove(group)
             self.assertFalse(studio.current_authorization(self.user.pk, export.source))
