@@ -44,6 +44,10 @@ def authorized_snapshot(user, token):
 
 def current_authorization(user_id, source):
     user = get_user_model().objects.get(pk=user_id)
+    if source.get('scheduled_salary') is True:
+        from .scheduled_salary import can_publish_salary
+        from .hr_preset import TOOL
+        return source.get('tool') == TOOL and can_publish_salary(user)
     return permitted(user) and _can_replay_result(user, source)
 
 

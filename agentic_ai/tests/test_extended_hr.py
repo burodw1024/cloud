@@ -108,6 +108,9 @@ class ExtendedHRTests(TestCase):
             self.assertEqual(caught.exception.code, 'hr_operation_unavailable')
             tool.inputSchema = input_schema(BASE_OPERATIONS | set(REPORTS))
             self.assertEqual(run(self.config, self.user, 'Average salary', {TOOL})['status'], 'blocked')
+            scheduled = dict(self.config, scheduled=True)
+            self.assertEqual(run(scheduled, self.user, "Total employees", {TOOL})["code"], "no_tools")
+            self.assertEqual(run(scheduled, self.user, 'গড় বেতন কত?', {TOOL})['status'], 'blocked')
             session.call_tool.assert_not_awaited()
             self.user.groups.add(Group.objects.create(name='HR Compensation'))
             for op, spec in REPORTS.items():
@@ -117,6 +120,10 @@ class ExtendedHRTests(TestCase):
                 response = run_report(self.conn, op, params, allowed_operations={op})
                 session.call_tool.return_value = CallToolResult(content=[], structuredContent=response)
                 result = run(self.config, self.user, spec.questions[0], {TOOL})
+                if op == SALARY:
+                    for question in ("average salary", "গড় বেতন কত?"):
+                        scheduled_result = run(scheduled, self.user, question, {TOOL})
+                        self.assertEqual(scheduled_result["raw"], result["raw"])
                 self.assertTrue(result['ok'])
                 session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
             model.assert_not_called()
@@ -153,3 +160,36 @@ class ExtendedHRTests(TestCase):
         with self.assertRaises(ValueError):
             dispatch_nifi(RANGE, {'sql': 'unknown'}, allowed_operations={RANGE}, invoke=invoke)
         invoke.assert_not_called()
+
+    def test_private_salary_schedule(self):
+        from agentic_ai import scheduled_reports as schedules, dashboard_studio as studio
+        from agentic_ai.models import DashboardExport
+        self.user.is_staff = self.user.is_superuser = True
+        self.user.save()
+        job = SimpleNamespace(user_id=self.user.pk, question='গড় বেতন কত?', destination='superset', recipient='')
+        result = dict(ok=True, tool_executed=True, tool=TOOL,
+                      plan={'params': dict(version=2, operation=SALARY, params={})},
+                      raw={'structuredContent': {'columns': list(REPORTS[SALARY].columns),
+                           'rows': [dict(PERIOD='2026-11', CURRENCY='BDT', BASIS='Gross', AVERAGE_SALARY='123.45')]}})
+        with (patch.object(schedules, 'available_destinations', return_value=[('superset', ''), ('history', '')]),
+              patch.object(schedules, 'gateway_enabled', return_value=True),
+              patch.object(schedules, 'run_mcp_query', return_value=result) as query,
+              patch.object(schedules, 'record_report_result') as cache_report,
+              patch.object(schedules, 'begin_delivery', return_value=True),
+              patch.object(studio, 'configuration', return_value={}),
+              patch.object(studio, 'publish_export', return_value=SimpleNamespace(status_code=200)) as publish):
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'failed')
+            group = Group.objects.create(name='HR Compensation')
+            self.user.groups.add(group)
+            job.destination = 'history'
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'failed')
+            query.assert_not_called()
+            job.destination = 'superset'
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'ready')
+            publish.assert_called_once()
+            cache_report.assert_not_called()
+            export = DashboardExport.objects.get()
+            self.assertEqual(export.source, {'tool': TOOL, 'scheduled_salary': True})
+            self.assertTrue(studio.current_authorization(self.user.pk, export.source))
+            self.user.groups.remove(group)
+            self.assertFalse(studio.current_authorization(self.user.pk, export.source))

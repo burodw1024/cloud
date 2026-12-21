@@ -12,8 +12,14 @@ time in Asia/Dhaka, and choose an available destination.
 - **WhatsApp, Gmail, Outlook, Viber** send a text summary to a selected
   approved recipient. Provider acceptance and delivery are different states.
 
-The first release supports one-time schedules for scoped loan and savings
-reports. The worker filters the tool catalog for report tools and requires a
+Private Superset also accepts “Average salary” and “গড় বেতন কত?” with the
+active extended HR dataset, live MCP operation, policy and compensation group.
+This creates a private Superset snapshot in the dashboard export library,
+not a reusable report run. Remove the export when no longer needed.
+Other HR queries and delivery destinations remain excluded.
+
+For scoped loan and savings
+reports, the worker filters the tool catalog for report tools and requires a
 verified application, fixed or signed branch grant before dispatch. Permissions
 and destination access are checked again when the report runs. Pending work can
 be cancelled. Dispatched work is deliberately not retried automatically, since

@@ -552,7 +552,13 @@ async def _run(config, user, query, allowed_names):
             await session.initialize()
         with stage(state, 'discovery'):
             tools = await discover_tools(session, allowed_names)
-        if config.get('scheduled'):
+        from .scheduled_salary import is_salary_question
+        from .hr_preset import TOOL as salary_tool
+        salary_request = config.get('scheduled') and is_salary_question(query)
+        if salary_request:
+            tools = [tool for tool in tools if tool.name == salary_tool
+                     and config.get('_policies', {}).get(salary_tool)]
+        elif config.get('scheduled'):
             from .application_scope import savings_schema_supported
             from .native_loan_query import supports_native_query
             from .loan_access import protected_tools
@@ -661,7 +667,13 @@ async def _run(config, user, query, allowed_names):
         loan_grant = decision if isinstance(decision, (LoanGrant, FixedLoanGrant, ApplicationLoanGrant)) else None
         if decision and not loan_grant:
             return dict(decision, plan=plan)
-        if config.get('scheduled') and (not loan_grant or getattr(loan_grant, 'access', None) is None):
+        if salary_request:
+            from .hr_reports import SALARY
+            if (name != hr_tool or not policy or not dataset or dataset.operation != SALARY
+                    or backend_arguments != {'operation': SALARY, 'params': {}}
+                    or message.get('selection_mode') != 'governed_hr'):
+                raise GatewayError('invalid_hr_scope', 'Expected the governed salary aggregate.', 403)
+        elif config.get('scheduled') and (not loan_grant or getattr(loan_grant, 'access', None) is None):
             raise GatewayError('scheduled_scope_required', 'Scheduled reports require a verified branch scope. No tool was executed.', 403)
         if policy is not None and loan_grant:
             raise GatewayError('invalid_hr_scope', 'Use a dedicated HR aggregate tool.', 403)

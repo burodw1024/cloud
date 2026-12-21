@@ -75,6 +75,13 @@ class ScheduleForm(forms.Form):
     delivery = forms.ChoiceField(label='What should happen to the result?')
     confirmed = forms.BooleanField(label='I authorize this report to run and use the selected destination at that time.')
 
+    def clean(self):
+        from .scheduled_salary import is_salary_question
+        data = super().clean()
+        if data.get("delivery") and data["delivery"] != "superset" and is_salary_question(data.get("question", "")):
+            self.add_error("delivery", "Average salary requires a private Superset dashboard.")
+        return data
+
     def clean_run_at(self):
         value = self.cleaned_data['run_at']
         if value <= timezone.now():
@@ -226,10 +233,16 @@ def execute(job, stop_requested):
         return 'failed', 'The schedule or its destination is no longer authorized or configured.'
     if not gateway_enabled():
         return 'failed', 'The report gateway is paused. Run the question after it is available.'
+    from .scheduled_salary import is_salary_question, can_publish_salary, publish_salary
+    salary = is_salary_question(job.question)
+    if salary and (destination != 'superset' or not can_publish_salary(user)):
+        return 'failed', 'Average salary requires private Superset and active HR compensation access.'
     result = run_mcp_query(user=user, query=job.question, scheduled=True)
     if not result.get('ok') or not result.get('tool_executed'):
         return 'failed', 'The request did not complete as a report. Check User attempts for clarification, approval or errors.'
     user = get_user_model().objects.get(pk=job.user_id)
+    if salary:
+        return publish_salary(job, user, result, stop_requested)
     if not schedule_allowed(user) or not _can_replay_result(user, result):
         return 'failed', 'Report access changed while the request was running.'
     result = record_report_result(user, job.question, result)
