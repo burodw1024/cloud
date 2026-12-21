@@ -64,6 +64,32 @@ class ClarificationTests(TestCase):
             self.assertFalse(self.ask('১', another['clarification_id'])['ok'])
             session.call_tool.assert_awaited_once_with('stock', arguments={})
 
+    def test_numbered_choice_does_not_reoffer_or_hide_errors(self):
+        question = 'Count employees by department'
+        for reply, name in [('1', 'stock'), ('১', '')]:
+            initial = dict(ok=True, kind='clarification', _choices=[(question, name), ('Other', 'other')])
+            failure = dict(ok=False, code='invalid_hr_plan', http_status=422, answer='Check report activation.')
+            with patch.object(api, 'execute_query', side_effect=[initial, failure]) as run:
+                prompt = self.ask('department totals')
+                result = self.ask(reply, prompt['clarification_id'])
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_args.kwargs['query'], question)
+                self.assertEqual(run.call_args.kwargs['confirmed_tool'], name)
+                self.assertFalse(run.call_args.kwargs['clarify'])
+                self.assertEqual(result['code'], 'invalid_hr_plan')
+                self.assertNotIn('clarification_id', result)
+
+    def test_confirmed_ambiguity_stops(self):
+        def ambiguous(**kwargs):
+            return dict(ok=True, kind='clarification', answer='Choose again',
+                        tool_executed=False, _choices=[('Warehouse stock', 'stock')])
+        with patch.object(api, 'execute_query', side_effect=ambiguous):
+            prompt = self.ask('stock')
+            result = self.ask('1', prompt['clarification_id'])
+            self.assertEqual(result['code'], 'confirmed_query_unresolved')
+            self.assertNotIn('choices', result)
+            self.assertNotIn('context_id', result)
+
     def test_ambiguity_and_isolation(self):
         req = SimpleNamespace(user=self.user, session=self.client.session)
         options = [('First', 'stock'), ('Second', 'stock')]

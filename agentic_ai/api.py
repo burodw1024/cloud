@@ -201,7 +201,9 @@ def agentic_query_api(request):
         from .query_clarification import resolve, offer, remember, recall
         original = query
         query, confirmed_tool, notice = resolve(request, module, query, token)
-        continuing = turn and not notice and query == original and not confirmed_tool
+        # Module starters and follow-up previews may have no pinned tool.
+        selected = bool(token and not notice and (confirmed_tool or query != original))
+        continuing = turn and not notice and not selected
         context = recall(request, module, turn) if continuing else None
         if continuing and not context:
             notice = 'Conversation expired. Please ask the full question again.'
@@ -214,11 +216,24 @@ def agentic_query_api(request):
         else:
             result = execute_query(
                 user=request.user, query=query, session_id=request.session.session_key,
-                module=module, confirmed_tool=confirmed_tool, clarify=True,
+                module=module, confirmed_tool=confirmed_tool, clarify=not selected,
                 **({'context': context} if context else {}),
             )
             previous = result.pop('_turn_question', query)
-            result = offer(request, module, query, result)
+            if selected:
+                # A confirmed choice gets one routing attempt. Preserve validation,
+                # permission and approval responses without offering alternatives.
+                result.pop('_choices', None)
+                if (result.get('kind') == 'clarification' and result.get('ok')
+                        and not result.get('tool_executed') and not result.get('approval_required')
+                        and not result.get('outcome_unknown')):
+                    result.update(ok=False, kind='selection_failed', http_status=422,
+                                  code='confirmed_query_unresolved',
+                                  answer='Could not match the selected question to a report. '
+                                         'No tool ran. Enter the full question with required filters '
+                                         'or ask an administrator to check report settings.')
+            else:
+                result = offer(request, module, query, result)
             remember(request, module, previous, result)
     except Exception as exc:
         from .audit import write_agent_log
