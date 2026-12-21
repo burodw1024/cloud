@@ -152,7 +152,12 @@ def agentic_query_api(request):
     key = request.headers.get("Idempotency-Key", "")
     if key and not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", key):
         return _response({"ok": False, "error": "Invalid Idempotency-Key."}, 400)
-    fingerprint = hashlib.sha256(query.encode()).hexdigest()
+    module = body.get('module', '')
+    token = body.get('clarification_id', '')
+    if (not isinstance(module, str) or not re.fullmatch(r'[\w-]{0,100}', module)
+            or not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,64}', token)):
+        return _response({'ok': False, 'error': 'Invalid module or question reference.'}, 400)
+    fingerprint = hashlib.sha256(json.dumps([module, token, query]).encode()).hexdigest()
     cache_key = None
     try:
         if key:
@@ -167,6 +172,8 @@ def agentic_query_api(request):
                     return _response({'ok': False, 'error': 'Submit a fresh HR query with a new request key.'}, 409)
                 if previous.get("pending"):
                     return _response({"ok": False, "error": "This request is already running or its outcome is pending. Check the audit log before retrying."}, 409)
+                if previous["result"].get("clarification_id"):
+                    return _response({"ok": False, "error": "Request fresh suggestions with a new key."}, 409)
                 if previous["result"].get("kind") == "loan_question_help":
                     return _response({"ok": False, "error": "The question guide may have changed. Submit again with a new request key to refresh it."}, 409)
                 if not _can_replay_result(request.user, previous["result"]):
@@ -189,10 +196,18 @@ def agentic_query_api(request):
         logger.error("Agent execution cache is unavailable")
         return _response({"ok": False, "error": "Request coordination is unavailable; no tool was executed."}, 503)
     try:
-        if ICON_MAP_DEMO_QUERY.fullmatch(' '.join(query.split())):
+        from .query_clarification import resolve, offer
+        query, confirmed_tool, notice = resolve(request, module, query, token)
+        if notice:
+            result = dict(ok=True, kind='clarification', answer=notice, tool_executed=False)
+            if notice.startswith(('Please select', 'Choose a number')):
+                result['clarification_id'] = token
+        elif not module and not confirmed_tool and ICON_MAP_DEMO_QUERY.fullmatch(' '.join(query.split())):
             result = icon_map_demo(request.user)
         else:
-            result = execute_query(user=request.user, query=query, session_id=request.session.session_key)
+            result = execute_query(user=request.user, query=query, session_id=request.session.session_key,
+                                   module=module, confirmed_tool=confirmed_tool, clarify=True)
+            result = offer(request, module, query, result)
     except Exception as exc:
         from .audit import write_agent_log
         write_agent_log(user=request.user, query=query, intent="execution_failed", status="failed",

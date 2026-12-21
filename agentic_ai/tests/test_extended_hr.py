@@ -42,6 +42,15 @@ class ExtendedHRTests(TestCase):
         self.conn = MagicMock()
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
 
+    def test_salary_clarification_respects_compensation_access(self):
+        from agentic_ai.query_clarification import suggestions
+        def choices(question):
+            return suggestions(self.user, question, {TOOL}, self.config['_policies'], self.datasets, '')
+        self.assertFalse(any('salary' in q.lower() for q, _ in choices('avg salry')))
+        self.user.groups.add(Group.objects.create(name='HR Compensation'))
+        self.assertEqual(choices('avg salry')[0], ('Average salary', TOOL))
+        self.assertEqual(choices('গর বেতন কত?')[0], ('গড় বেতন কত', TOOL))
+
     def test_all_contracts(self):
         for op, spec in REPORTS.items():
             for q in spec.questions:

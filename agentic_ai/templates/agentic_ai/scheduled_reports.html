@@ -26,6 +26,7 @@
 {% for job,label in recent %}
 <tr><td>{{ job.run_at|date:"Y-m-d H:i" }}</td><td>{{ job.question|truncatechars:150 }}<br><small>{{ label }}{% if job.recipient %} · {{ job.recipient }}{% endif %}</small></td>
 <td>{{ job.get_status_display }}{% if job.message %}<small>{{ job.message }}</small>{% endif %}
+{% if job.status == "failed" and not job.delivery_started_at and not job.outcome_uncertain %}<a href="{% url 'agentic_ai:query_page' %}?review_schedule={{ job.pk }}">Review question in chat</a>{% endif %}
 {% if job.private_answer %}<details><summary>Open private answer</summary><pre>{{ job.private_answer }}</pre></details>{% endif %}
 {% if job.report_run_id %}<a href="{% url 'agentic_ai:report_run' job.report_run_id %}">Open report run</a>{% endif %}
 {% if job.destination == "superset" and job.status == "ready" %}<a href="{% url 'agentic_ai:analytics' %}">Open dashboard library</a>{% endif %}

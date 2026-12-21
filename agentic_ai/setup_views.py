@@ -112,7 +112,14 @@ def query_page(request):
         if capability['name'] == whatsapp_status['tool']:
             capability['service_url'] = reverse('agentic_ai:services') + '#whatsapp-service-title'
     question = ''
-    if request.GET.get('reuse'):
+    schedule_id = request.GET.get('review_schedule', '')
+    if (schedule_id.isascii() and schedule_id.isdecimal() and len(schedule_id) <= 18
+            and request.user.has_perm('agentic_ai.schedule_report')):
+        from .models import ScheduledReport
+        question = ScheduledReport.objects.filter(
+            pk=schedule_id, user=request.user, status='failed'
+        ).values_list('question', flat=True).first() or ''
+    elif request.GET.get('reuse'):
         from uuid import UUID
         from .api import _can_replay_result
         from .models import ReportRun

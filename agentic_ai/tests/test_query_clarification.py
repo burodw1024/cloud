@@ -1,0 +1,107 @@
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import path
+from mcp.types import Tool, CallToolResult
+
+from agentic_ai import api, mcp_gateway as gateway
+from agentic_ai.models import AgentTool, BusinessModule, UserToolAccess
+from agentic_ai.query_clarification import suggestions, offer, resolve
+
+urlpatterns = [path('ask/', api.agentic_query_api)]
+
+
+@override_settings(ROOT_URLCONF=__name__)
+class ClarificationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('operator')
+        self.client.force_login(self.user)
+        self.module = BusinessModule.objects.create(slug='inventory', name='Inventory')
+        self.tool = AgentTool.objects.create(name='stock', module=self.module, example_question='Warehouse stock')
+        self.other = AgentTool.objects.create(name='other', example_question='Warehouse stocks')
+        self.access = UserToolAccess.objects.create(user=self.user)
+        self.access.tools.add(self.tool, self.other)
+
+    def ask(self, message, token=''):
+        return self.client.post('/ask/', {'module': 'inventory', 'message': message,
+                               'clarification_id': token}, content_type='application/json').json()
+
+    def test_conversation(self):
+        @asynccontextmanager
+        async def transport(*args, **kwargs):
+            yield None, None, None
+
+        session = AsyncMock()
+        session.__aenter__.return_value = session
+        tools = [Tool(name=n, inputSchema={'type': 'object', 'properties': {}}) for n in ('stock', 'other')]
+        session.list_tools.return_value = SimpleNamespace(tools=tools, nextCursor=None)
+        session.call_tool.return_value = CallToolResult(content=[], structuredContent={'stock': 18})
+        config = dict(url='https://example.org/mcp', token='', timeout=5, request_timeout=10,
+                      model='test', provider='ollama')
+        with (patch.object(gateway, 'gateway_enabled', return_value=True),
+              patch.object(gateway, 'load_config', side_effect=lambda: dict(config)),
+              patch('mcp.client.streamable_http.streamablehttp_client', transport),
+              patch('mcp.ClientSession', return_value=session),
+              patch.object(gateway, '_model_response', side_effect=[
+                  {'message': {'content': 'Please clarify'}},
+                  {'message': {'tool_calls': [{'function': {'name': 'mcp_tool_0', 'arguments': {}}}]}},
+                  {'message': {'content': 'Please clarify'}}]) as model):
+            first = self.ask('warehuse stok')
+            self.assertEqual(first.get('choices'), ['Warehouse stock'], first)
+            session.call_tool.assert_not_awaited()
+            token = first['clarification_id']
+            answer = self.ask('yes', token)
+            self.assertTrue(answer.get('tool_executed'), answer)
+            self.assertEqual(model.await_args_list[1].args[1]['messages'][-1]['content'], 'Warehouse stock')
+            self.ask('yes', token)
+            another = self.ask('warehuse stok')
+            self.access.tools.remove(self.tool)
+            self.assertFalse(self.ask('১', another['clarification_id'])['ok'])
+            session.call_tool.assert_awaited_once_with('stock', arguments={})
+
+    def test_ambiguity_and_isolation(self):
+        req = SimpleNamespace(user=self.user, session=self.client.session)
+        options = [('First', 'stock'), ('Second', 'stock')]
+        token = offer(req, 'inventory', 'stock', {'_choices': options})['clarification_id']
+        self.assertTrue(resolve(req, 'other', '1', token)[2])
+        self.assertTrue(resolve(req, 'inventory', 'yes', token)[2])
+        self.assertEqual(resolve(req, 'inventory', '২', token), ('Second', 'stock', None))
+        self.assertTrue(resolve(req, 'inventory', '2', token)[2])
+
+    def test_preserve_numbers_and_constrain_model(self):
+        def suggest(q):
+            return suggestions(self.user, q, {'stock'}, {}, {}, 'inventory', {'provider':'ollama','model':'test'})
+        with patch.object(gateway, '_model_response', return_value={'message': {'content': '1'}}) as model:
+            self.assertFalse(suggest('Warehouse stock 0023'))
+            model.assert_not_awaited()
+            self.assertEqual(suggest('মজুত কত'), [('Warehouse stock', 'stock')])
+            self.assertNotIn('tools', model.await_args.args[1])
+            model.return_value = {'message': {'content': 'other tool'}}
+            self.assertFalse(suggest('মজুত কত'))
+
+    def test_dynamic_preview_without_examples(self):
+        self.tool.example_question = ''
+        self.tool.save()
+        config = dict(provider='ollama', model='test', state={'_readonly': {'stock'}})
+        def suggest():
+            return suggestions(self.user, 'stock 005', {'stock'}, {}, {}, 'inventory', config)
+        with patch.object(gateway, '_model_response') as model:
+            model.return_value = {'message': {'content': '{"index":0,"question":"Show stock 005"}'}}
+            self.assertEqual(suggest(), [('Show stock 005', 'stock')])
+            self.assertNotIn('tools', model.await_args.args[1])
+            model.return_value = {'message': {'content': '{"index":0,"question":"Show stock 5"}'}}
+            self.assertEqual(suggest(), [])
+            config['state']['_readonly'].clear()
+            self.assertEqual(suggest(), [])
+            self.assertEqual(model.await_count, 2)
+
+    def test_cancel_and_expiry(self):
+        req = SimpleNamespace(user=self.user, session=self.client.session)
+        token = offer(req, 'inventory', 'stock', {'_choices': [('Stock', 'stock')]})['clarification_id']
+        self.assertIn('Cancelled', resolve(req, 'inventory', 'না', token)[2])
+        self.assertIn('expired', resolve(req, 'inventory', 'yes', token)[2])
