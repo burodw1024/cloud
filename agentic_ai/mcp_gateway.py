@@ -253,6 +253,13 @@ def _validate_call(message, name_map, schemas):
             feedback += "Conflicting fields: " + ', '.join(conflicts) + ". "
         logger.warning('MCP argument validation failed tool=%s field=%s rule=%s feedback=%s', name_map[alias], field, rule, feedback)
         failure = GatewayError("invalid_arguments", f"The model's tool arguments do not match the tool schema (field: {field}; rule: {rule}). No tool was executed. Specify the required values and try again.", 422)
+        if exc.validator == 'required' and isinstance(exc.instance, dict):
+            # Use declared names only, including nested objects. Never echo input values.
+            declared = exc.schema.get('properties', {})
+            failure.missing_fields = tuple(
+                key for key in exc.validator_value if key in declared and key not in exc.instance
+                and key.isidentifier() and len(key) <= 64
+            )[:8]
         failure.selection_feedback = feedback
         raise failure from None
     return name_map[alias], arguments
@@ -325,6 +332,8 @@ async def _select_tool(config, query, tools):
         try:
             return await _select_tool_once(config, query, tools)
         except GatewayError as exc:
+            if config.get('confirmed_tool') and getattr(exc, 'missing_fields', ()):
+                raise  # Do not ask a model to supply omitted values.
             if attempt or exc.code != 'invalid_arguments':
                 raise
             config = {**config, '_selection_feedback': exc.selection_feedback}
@@ -377,6 +386,9 @@ async def _select_tool_once(config, query, tools):
         "Resolve explicit relative date phrases from this calendar reference; "
         "do not invent identifiers or dates when no date expression was provided. "
     )
+    if config.get('confirmed_tool'):
+        calendar_context += ("The user selected this report. Use the live schema. Do not offer alternatives. "
+                             "If a required input is absent, ask one concise question for that input only. ")
     messages = [
         {"role": "system", "content": (
             "Select at most one available tool that answers the user's request. "
@@ -588,7 +600,14 @@ async def _run(config, user, query, allowed_names):
             if not candidates:
                 return unavailable_ranking()
         with stage(state, 'selection'):
-            message, selection = await _select_tool(config, query, scoped_tools(candidates, projection_tools))
+            try:
+                message, selection = await _select_tool(config, query, scoped_tools(candidates, projection_tools))
+            except GatewayError as exc:
+                fields = getattr(exc, 'missing_fields', ())
+                if not fields or config.get('scheduled') or not (config.get('clarify') or config.get('confirmed_tool')):
+                    raise
+                return dict(ok=True, kind='clarification', missing_fields=list(fields), tool_executed=False,
+                            answer='Please provide the required values / প্রয়োজনীয় তথ্য দিন — ' + ', '.join(fields))
         if selection is None:
             content = message.get("content")
             return {"ok": True, "tool_executed": False, "kind": "clarification",
@@ -974,7 +993,7 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False, *, modu
         result.pop("completed", None)
         if state.get("dispatched") and not state.get("completed"):
             result.update(outcome_unknown=True, answer=answer + " Execution may have started. Check the backend before retrying.")
-    if clarify and not scheduled and not state.get('dispatched') and state.get('_discovered'):
+    if clarify and not scheduled and not result.get('missing_fields') and not result.get('_choices') and not result.get('_turn_question') and not state.get('dispatched') and state.get('_discovered'):
         from .query_clarification import RECOVERABLE, suggestions
         if result.get('kind') == 'clarification' or result.get('code') in RECOVERABLE:
             try:

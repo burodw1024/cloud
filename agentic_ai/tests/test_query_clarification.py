@@ -90,6 +90,23 @@ class ClarificationTests(TestCase):
             self.assertNotIn('choices', result)
             self.assertNotIn('context_id', result)
 
+    def test_live_required_fields(self):
+        for key in ('warehouse_code', 'report_date', 'region_id'):
+            schema = dict(type='object', properties={key: {'type': 'string'}}, required=[key])
+            message = {'tool_calls': [{'function': {'name': 'alias', 'arguments': {}}}]}
+            with self.assertRaises(gateway.GatewayError) as error:
+                gateway._validate_call(message, {'alias': 'stock'}, {'alias': schema})
+            self.assertEqual(error.exception.missing_fields, (key,))
+
+    async def test_detail_preview_retains_tool(self):
+        from agentic_ai.query_clarification import interpret_reply
+        with patch.object(gateway, '_model_response') as model:
+            model.return_value = {'message': {'content': '{"action":"preview","question":"Stock at site 005"}'}}
+            preview = await interpret_reply(dict(provider='ollama', model='test'), '005',
+                                            dict(question='Stock', pinned_tool='private_tool'))
+            self.assertEqual(preview['_choices'], [('Stock at site 005', 'private_tool')])
+            self.assertNotIn('private_tool', str(model.await_args))
+
     def test_ambiguity_and_isolation(self):
         req = SimpleNamespace(user=self.user, session=self.client.session)
         options = [('First', 'stock'), ('Second', 'stock')]

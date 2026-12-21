@@ -214,6 +214,8 @@ def remember(request, module, query, result):
     context = {'question': query}
     if pending:
         context['prompt'] = result['answer'][:900]
+        if result.get('_pinned_tool'):
+            context['pinned_tool'] = result['_pinned_tool']
     token = secrets.token_urlsafe(24)
     try:
         cache.set('agentic:turn:' + token,
@@ -231,6 +233,8 @@ def recall(request, module, token):
 
 async def interpret_reply(config, query, context):
     """A contextual rewrite is always a preview. Only standalone text routes unchanged."""
+    context = dict(context)
+    pinned = context.pop('pinned_tool', '')
     from .mcp_gateway import _model_response
     fallback = dict(ok=True, kind='clarification', tool_executed=False,
                     answer='Please send the full question including all filters. / সম্পূর্ণ প্রশ্নটি লিখুন।')
@@ -274,4 +278,4 @@ async def interpret_reply(config, query, context):
 
     if numbers(text) != numbers(context['question'] + ' ' + query):
         return fallback
-    return dict(fallback, _choices=[(text.strip(), '')], answer=text.strip(), _turn_question=text.strip())
+    return dict(fallback, _choices=[(text.strip(), pinned)], answer=text.strip(), _turn_question=text.strip())

@@ -219,22 +219,32 @@ def agentic_query_api(request):
                 module=module, confirmed_tool=confirmed_tool, clarify=not selected,
                 **({'context': context} if context else {}),
             )
+            contextual = '_turn_question' in result
             previous = result.pop('_turn_question', query)
             if selected:
                 # A confirmed choice gets one routing attempt. Preserve validation,
                 # permission and approval responses without offering alternatives.
                 result.pop('_choices', None)
                 if (result.get('kind') == 'clarification' and result.get('ok')
+                        and not result.get('missing_fields')
                         and not result.get('tool_executed') and not result.get('approval_required')
                         and not result.get('outcome_unknown')):
-                    result.update(ok=False, kind='selection_failed', http_status=422,
+                    answer = result.get('answer', '').strip()
+                    if (answer.endswith(('?', '？')) and len(answer) <= 300
+                            and not re.search(r'\d[.)]|did you mean|choose again|select one', answer, re.I)):
+                        result['needs_detail'] = True
+                    else:
+                        result.update(ok=False, kind='selection_failed', http_status=422,
                                   code='confirmed_query_unresolved',
                                   answer='Could not match the selected question to a report. '
                                          'No tool ran. Enter the full question with required filters '
                                          'or ask an administrator to check report settings.')
             else:
                 result = offer(request, module, query, result)
+            if result.get('kind') == 'clarification':
+                result['_pinned_tool'] = confirmed_tool or ((context or {}).get('pinned_tool', '') if contextual else '')
             remember(request, module, previous, result)
+            result.pop('_pinned_tool', None)
     except Exception as exc:
         from .audit import write_agent_log
         write_agent_log(user=request.user, query=query, intent="execution_failed", status="failed",
