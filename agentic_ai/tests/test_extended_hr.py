@@ -108,6 +108,8 @@ class ExtendedHRTests(TestCase):
             self.assertEqual(caught.exception.code, 'hr_operation_unavailable')
             tool.inputSchema = input_schema(BASE_OPERATIONS | set(REPORTS))
             self.assertEqual(run(self.config, self.user, 'Average salary', {TOOL})['status'], 'blocked')
+            scheduled = dict(self.config, scheduled=True)
+            self.assertEqual(run(scheduled, self.user, 'গড় বেতন কত?', {TOOL})['status'], 'blocked')
             session.call_tool.assert_not_awaited()
             self.user.groups.add(Group.objects.create(name='HR Compensation'))
             for op, spec in REPORTS.items():
@@ -117,9 +119,60 @@ class ExtendedHRTests(TestCase):
                 response = run_report(self.conn, op, params, allowed_operations={op})
                 session.call_tool.return_value = CallToolResult(content=[], structuredContent=response)
                 result = run(self.config, self.user, spec.questions[0], {TOOL})
+                for question in (*spec.questions, *(['গড় বেতন কত?'] if op == SALARY else [])):
+                    with self.subTest(scheduled_question=question):
+                        interactive = run(self.config, self.user, question, {TOOL})
+                        scheduled_result = run(scheduled, self.user, question, {TOOL})
+                        self.assertEqual(scheduled_result.pop('scheduled_dataset'), self.datasets[TOOL][op].pk)
+                        self.assertEqual(scheduled_result, interactive)
+                        self.assertEqual(scheduled_result['tool'], TOOL)
+                        session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
                 self.assertTrue(result['ok'])
                 session.call_tool.assert_awaited_with(TOOL, arguments=dict(operation=op, params=params))
             model.assert_not_called()
+            # An unrelated tool stays visible to the common selector, but
+            # selecting it must never dispatch it from a background job.
+            other = Tool(name='unrelated', inputSchema={'type': 'object', 'properties': {}})
+            session.list_tools.return_value = SimpleNamespace(tools=[tool, other], nextCursor=None)
+            session.call_tool.reset_mock()
+            with patch.object(gateway, '_select_tool', return_value=({}, (other.name, {}))) as select:
+                blocked = run(scheduled, self.user, 'other request', {TOOL, other.name})
+                self.assertEqual(blocked['status'], 'blocked')
+                self.assertEqual({t.name for t in select.call_args.args[2]}, {TOOL, other.name})
+            session.call_tool.assert_not_awaited()
+
+    def test_new_module_uses_same_model_selection_and_live_permissions(self):
+        from agentic_ai.models import BusinessModule
+        module = BusinessModule.objects.create(name='Inventory', slug='inventory')
+        record = AgentTool.objects.create(name='warehouse-stock', module=module)
+        self.user.tool_access_policy.tools.add(record)
+        tool = Tool(name=record.name, inputSchema={'type': 'object', 'properties': {}})
+        session = AsyncMock()
+        session.__aenter__.return_value = session
+        session.list_tools.return_value = SimpleNamespace(tools=[tool], nextCursor=None)
+        session.call_tool.return_value = CallToolResult(content=[], structuredContent={'stock': 8})
+
+        @asynccontextmanager
+        async def transport(*args, **kwargs):
+            yield None, None, None
+
+        def run(scheduled):
+            config = dict(self.config, scheduled=scheduled, provider='ollama', model='test')
+            return async_to_sync(gateway._run)(config, self.user, 'How much stock?', {record.name})
+
+        selection = {'message': {'tool_calls': [{'function': {'name': 'mcp_tool_0', 'arguments': {}}}]}}
+        with (patch('mcp.client.streamable_http.streamablehttp_client', transport),
+              patch('mcp.ClientSession', return_value=session),
+              patch.object(gateway, '_model_response', return_value=selection) as model):
+            self.assertIn(record.name, gateway._authorized_names(self.user))
+            self.assertEqual(run(False), run(True))
+            self.assertEqual(model.await_args_list[0].args[1]['tools'], model.await_args_list[1].args[1]['tools'])
+            self.assertEqual(session.call_tool.await_count, 2)
+            module.is_active = False
+            module.save()
+            self.assertNotIn(record.name, gateway._authorized_names(self.user))
+            self.assertEqual(run(True)['status'], 'blocked')
+            self.assertEqual(session.call_tool.await_count, 2)
 
     def test_active_and_bangla_range(self):
         for question in ('How many active employees?', 'মোট সক্রিয় কর্মী কতজন?'):
@@ -153,3 +206,38 @@ class ExtendedHRTests(TestCase):
         with self.assertRaises(ValueError):
             dispatch_nifi(RANGE, {'sql': 'unknown'}, allowed_operations={RANGE}, invoke=invoke)
         invoke.assert_not_called()
+
+    def test_private_salary_schedule(self):
+        from agentic_ai import scheduled_reports as schedules, dashboard_studio as studio
+        from agentic_ai.models import DashboardExport
+        self.user.is_staff = self.user.is_superuser = True
+        self.user.save()
+        job = SimpleNamespace(user_id=self.user.pk, question='গড় বেতন কত?', destination='superset', recipient='')
+        result = dict(ok=True, tool_executed=True, tool=TOOL, scheduled_dataset=self.datasets[TOOL][SALARY].pk, answer="Average salary",
+                      plan={'params': dict(version=2, operation=SALARY, params={})},
+                      raw={'structuredContent': {'columns': list(REPORTS[SALARY].columns),
+                           'rows': [dict(PERIOD='2026-11', CURRENCY='BDT', BASIS='Gross', AVERAGE_SALARY='123.45')]}})
+        with (patch.object(schedules, 'available_destinations', return_value=[('superset', ''), ('gmail', '')]),
+              patch.object(schedules, 'gateway_enabled', return_value=True),
+              patch.object(schedules, 'run_mcp_query', return_value=result) as query,
+              patch.object(schedules, 'record_report_result') as cache_report,
+              patch.object(schedules, 'begin_delivery', return_value=True),
+              patch.object(studio, 'configuration', return_value={}),
+              patch.object(studio, 'publish_export', return_value=SimpleNamespace(status_code=200)) as publish):
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'failed')
+            group = Group.objects.create(name='HR Compensation')
+            self.user.groups.add(group)
+            job.destination = 'gmail'
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'failed')
+            publish.assert_not_called()
+            self.assertTrue(query.call_args.kwargs['scheduled'])
+            job.destination = 'superset'
+            self.assertEqual(schedules.execute(job, lambda: False)[0], 'ready')
+            publish.assert_called_once()
+            cache_report.assert_not_called()
+            export = DashboardExport.objects.get()
+            self.assertEqual(export.source['operation'], SALARY)
+            self.assertNotIn('rows', export.source)
+            self.assertTrue(studio.current_authorization(self.user.pk, export.source))
+            self.user.groups.remove(group)
+            self.assertFalse(studio.current_authorization(self.user.pk, export.source))

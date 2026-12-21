@@ -552,13 +552,6 @@ async def _run(config, user, query, allowed_names):
             await session.initialize()
         with stage(state, 'discovery'):
             tools = await discover_tools(session, allowed_names)
-        if config.get('scheduled'):
-            from .application_scope import savings_schema_supported
-            from .native_loan_query import supports_native_query
-            from .loan_access import protected_tools
-            loan_names = await sync_to_async(protected_tools)()
-            tools = [tool for tool in tools if savings_schema_supported(tool)
-                     or supports_native_query(tool, loan_names)]
         if not tools:
             return {"ok": False, "status": "blocked", "code": "no_tools", "http_status": 403, "answer": NO_TOOLS}
         from .application_scope import ApplicationLoanGrant, SCOPE_FIELD
@@ -661,8 +654,12 @@ async def _run(config, user, query, allowed_names):
         loan_grant = decision if isinstance(decision, (LoanGrant, FixedLoanGrant, ApplicationLoanGrant)) else None
         if decision and not loan_grant:
             return dict(decision, plan=plan)
-        if config.get('scheduled') and (not loan_grant or getattr(loan_grant, 'access', None) is None):
-            raise GatewayError('scheduled_scope_required', 'Scheduled reports require a verified branch scope. No tool was executed.', 403)
+        if config.get('scheduled'):
+            hints = original_tools[name].annotations
+            if hints and (hints.destructiveHint is True or hints.readOnlyHint is False):
+                raise GatewayError('scheduled_write', 'Run mutating tools interactively.', 403)
+            if loan_grant and getattr(loan_grant, 'access', None) is None:
+                raise GatewayError('scheduled_scope_required', 'Missing verified report access.', 403)
         if policy is not None and loan_grant:
             raise GatewayError('invalid_hr_scope', 'Use a dedicated HR aggregate tool.', 403)
         if loan_grant:
@@ -705,6 +702,7 @@ async def _run(config, user, query, allowed_names):
             if not await sync_to_async(_hr_access_current)(user, policy, dataset):
                 raise GatewayError('permission_denied', 'HR access changed. No report was displayed.', 403)
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    **({"scheduled_dataset": dataset.pk} if config.get("scheduled") else {}),
                     "answer": answer, "raw": {"structuredContent": report}}
         if loan_grant:
             try:
@@ -772,6 +770,7 @@ async def _run(config, user, query, allowed_names):
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    **({"scheduled_dataset": dataset.pk} if config.get("scheduled") else {}),
                     "answer": answer, "raw": {"structuredContent": report}}
         if not result.isError:
             title, report = _mcp_table_presentation(name, original_tools[name].description, raw, texts)

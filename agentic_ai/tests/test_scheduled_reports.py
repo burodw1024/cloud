@@ -127,3 +127,21 @@ class ScheduledReportTests(TestCase):
         self.assertIsNotNone(job.reviewed_at)
         self.assertEqual(job.status, 'failed')
         self.assertEqual(schedules.health_counts()['uncertain'], 0)
+
+    @patch.object(schedules, 'gateway_enabled', return_value=True)
+    @patch.object(schedules, 'available_destinations', return_value=[('history', 'History')])
+    def test_private_answer_follows_live_tool_access(self, destinations, enabled):
+        from agentic_ai.models import AgentTool, UserToolAccess
+        tool = AgentTool.objects.create(name='warehouse-stock')
+        access = UserToolAccess.objects.create(user=self.user)
+        access.tools.add(tool)
+        job = self.pending()
+        result = dict(ok=True, tool_executed=True, tool=tool.name, answer='Stock level 42',
+                      plan={'intent': 'mcp_tool_call', 'params': {}})
+        with patch.object(schedules, 'run_mcp_query', return_value=result):
+            schedules.process_due()
+        job.refresh_from_db()
+        self.assertEqual(job.status, 'ready')
+        self.assertContains(self.client.get(self.url), 'Stock level 42')
+        access.tools.clear()
+        self.assertNotContains(self.client.get(self.url), 'Stock level 42')

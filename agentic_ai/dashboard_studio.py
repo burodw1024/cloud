@@ -44,6 +44,9 @@ def authorized_snapshot(user, token):
 
 def current_authorization(user_id, source):
     user = get_user_model().objects.get(pk=user_id)
+    if 'scheduled_dataset' in source:
+        from .scheduled_results import allowed
+        return permitted(user) and allowed(user, source)
     return permitted(user) and _can_replay_result(user, source)
 
 
