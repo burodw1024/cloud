@@ -5,12 +5,12 @@ from .audit import write_agent_log
 from .models import AgentApprovalRequest
 
 
-def run_agentic_query(user=None, query="", session_id=None, *, module="", confirmed_tool="", clarify=False):
+def run_agentic_query(user=None, query="", session_id=None, *, module="", confirmed_tool="", clarify=False, context=None):
     from .mcp_gateway import gateway_enabled, run_mcp_query
     if gateway_enabled():
         return run_mcp_query(user=user, query=query, session_id=session_id,
-                             module=module, confirmed_tool=confirmed_tool, clarify=clarify)
-    if module or confirmed_tool:
+                             module=module, confirmed_tool=confirmed_tool, clarify=clarify, context=context)
+    if module or confirmed_tool or context:
         return dict(ok=False, code="gateway_disabled", answer="The module gateway is unavailable.")
     try:
         plan = plan_query(query, tools=available_tool_catalog(user))

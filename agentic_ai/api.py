@@ -153,11 +153,13 @@ def agentic_query_api(request):
     if key and not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", key):
         return _response({"ok": False, "error": "Invalid Idempotency-Key."}, 400)
     module = body.get('module', '')
+    turn = body.get('context_id', '')
     token = body.get('clarification_id', '')
     if (not isinstance(module, str) or not re.fullmatch(r'[\w-]{0,100}', module)
+            or not isinstance(turn, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,64}', turn)
             or not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,64}', token)):
         return _response({'ok': False, 'error': 'Invalid module or question reference.'}, 400)
-    fingerprint = hashlib.sha256(json.dumps([module, token, query]).encode()).hexdigest()
+    fingerprint = hashlib.sha256(json.dumps([module, token, turn, query]).encode()).hexdigest()
     cache_key = None
     try:
         if key:
@@ -196,8 +198,13 @@ def agentic_query_api(request):
         logger.error("Agent execution cache is unavailable")
         return _response({"ok": False, "error": "Request coordination is unavailable; no tool was executed."}, 503)
     try:
-        from .query_clarification import resolve, offer
+        from .query_clarification import resolve, offer, remember, recall
+        original = query
         query, confirmed_tool, notice = resolve(request, module, query, token)
+        continuing = turn and not notice and query == original and not confirmed_tool
+        context = recall(request, module, turn) if continuing else None
+        if continuing and not context:
+            notice = 'Conversation expired. Please ask the full question again.'
         if notice:
             result = dict(ok=True, kind='clarification', answer=notice, tool_executed=False)
             if notice.startswith(('Please select', 'Choose a number')):
@@ -205,9 +212,14 @@ def agentic_query_api(request):
         elif not module and not confirmed_tool and ICON_MAP_DEMO_QUERY.fullmatch(' '.join(query.split())):
             result = icon_map_demo(request.user)
         else:
-            result = execute_query(user=request.user, query=query, session_id=request.session.session_key,
-                                   module=module, confirmed_tool=confirmed_tool, clarify=True)
+            result = execute_query(
+                user=request.user, query=query, session_id=request.session.session_key,
+                module=module, confirmed_tool=confirmed_tool, clarify=True,
+                **({'context': context} if context else {}),
+            )
+            previous = result.pop('_turn_question', query)
             result = offer(request, module, query, result)
+            remember(request, module, previous, result)
     except Exception as exc:
         from .audit import write_agent_log
         write_agent_log(user=request.user, query=query, intent="execution_failed", status="failed",

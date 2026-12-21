@@ -215,7 +215,21 @@
         }
     });
     let clarificationId = '';
+    let contextId = '';
     const originalHint = form.elements.message.placeholder;
+    const resetTurn = document.createElement('button');
+    resetTurn.type = 'button';
+    resetTurn.className = 'copy-button';
+    resetTurn.textContent = 'Start a new question';
+    resetTurn.hidden = true;
+    resetTurn.onclick = () => {
+        contextId = clarificationId = originalQuestion = '';
+        resetTurn.hidden = true;
+        loanSuggestions.hidden = true;
+        form.elements.message.placeholder = originalHint;
+        form.elements.message.focus();
+    };
+    form.append(resetTurn);
     let originalQuestion = '';
     const loanSuggestions = document.getElementById('loan-question-suggestions');
     document.querySelectorAll('[data-question-help]').forEach(helpButton => helpButton.addEventListener('click', () => {
@@ -253,7 +267,7 @@
                 method: 'POST', credentials: 'same-origin',
                 headers: {'Content-Type':'application/json', 'X-CSRFToken':form.querySelector('[name=csrfmiddlewaretoken]').value,
                     'Idempotency-Key':globalThis.crypto?.randomUUID?.() || String(Date.now())+'-'+Math.random().toString(36).slice(2)},
-                body: JSON.stringify({message:question, module:form.dataset.module, clarification_id:clarificationId})
+                body: JSON.stringify({message:question, module:form.dataset.module, clarification_id:clarificationId, context_id:contextId})
             });
             if (!(response.headers.get('content-type') || '').includes('application/json')) {
                 throw new Error(response.status === 504
@@ -262,9 +276,14 @@
             }
             const body = await response.json();
             if (!clarificationId || !/^(yes|y|ok|হ্যাঁ|হ্যা|জি|[1-3১-৩])$/iu.test(question)) originalQuestion = question;
+            contextId = body.context_id || '';
             clarificationId = body.clarification_id || '';
+            resetTurn.hidden = !contextId && !clarificationId;
             form.elements.message.placeholder = originalHint;
-            if (body.kind === 'clarification' && !body.choices && !clarificationId) {
+            if (contextId && body.kind === 'clarification' && !body.choices) {
+                form.elements.message.value = '';
+                form.elements.message.placeholder = 'Reply with the missing detail or ask a new question';
+            } else if (body.kind === 'clarification' && !body.choices && !clarificationId) {
                 form.elements.message.value = originalQuestion;
                 form.elements.message.setSelectionRange(originalQuestion.length, originalQuestion.length);
             }
