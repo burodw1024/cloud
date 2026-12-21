@@ -102,6 +102,9 @@ def schedule_page(request):
             own.create(user=request.user, question=data['question'], run_at=data['run_at'], destination=destination, recipient=recipient)
             return redirect('agentic_ai:schedule_page')
         recent = [(job, DESTINATIONS[job.destination]) for job in own.order_by('-id')[:50]]
+        from .scheduled_results import read_answer
+        for job, _ in recent:
+            job.private_answer = read_answer(request.user, job)
         response = render(request, 'agentic_ai/scheduled_reports.html', {'form': form, 'recent': recent})
     response['Cache-Control'] = 'no-store'
     return response
@@ -226,24 +229,34 @@ def execute(job, stop_requested):
         return 'failed', 'The schedule or its destination is no longer authorized or configured.'
     if not gateway_enabled():
         return 'failed', 'The report gateway is paused. Run the question after it is available.'
-    result = run_mcp_query(user=user, query=job.question, scheduled=True, scheduled_destination=destination)
-    if result.get('code') == 'scheduled_hr_destination':
-        return 'failed', 'Choose private Superset for governed HR reports.'
-    if result.get('code') == 'scheduled_report_required':
-        return 'failed', 'The selected tool does not support unattended reports. Run the question in chat.'
-    if result.get('code') == 'scheduled_scope_required':
-        return 'failed', 'The selected tool requires a verified report scope for unattended execution.'
-    if not result.get('ok') or not result.get('tool_executed'):
-        return 'failed', 'The request did not complete as a report. Check User attempts for clarification, approval or errors.'
+    from .scheduled_results import allowed, publish_dataset, remember_answer, source_for
+    result = run_mcp_query(user=user, query=job.question, scheduled=True)
+    if result.get('approval_required'):
+        return 'failed', 'Approval required. Review the approval request.'
+    if result.get('code') == 'scheduled_write':
+        return 'failed', 'The selected tool can modify data. Run it interactively.'
+    if not result.get('ok') or result.get('audit_incomplete'):
+        return 'failed', 'Query failed. Check User attempts for details.'
+    if not result.get('tool_executed'):
+        return 'failed', 'No tool was selected. Try the question in chat and include the required inputs.'
     user = get_user_model().objects.get(pk=job.user_id)
+    source = source_for(result)
+    if 'scheduled_dataset' in source:
+        if not allowed(user, source):
+            return 'failed', 'Dataset access changed while the request was running.'
+        if destination == 'superset':
+            return publish_dataset(job, user, result, source, stop_requested)
+        if destination == 'history':
+            return remember_answer(job, result, source)
     if _governed_hr(result):
-        from .scheduled_hr import publish_hr
-        return publish_hr(job, user, result, stop_requested)
+        return 'failed', 'Use private history or private Superset for governed HR results.'
     if not schedule_allowed(user) or not _can_replay_result(user, result):
         return 'failed', 'Report access changed while the request was running.'
     result = record_report_result(user, job.question, result)
     if not result.get('report_run_id'):
-        return 'failed', 'No exportable report snapshot was produced.'
+        if destination == 'history' and allowed(user, source):
+            return remember_answer(job, result, source)
+        return 'failed', 'This answer has no supported export projection. Choose private history.'
     job.report_run_id = result['report_run_id']
     job.save(update_fields=['report_run'])
     if destination == 'history':

@@ -44,10 +44,9 @@ def authorized_snapshot(user, token):
 
 def current_authorization(user_id, source):
     user = get_user_model().objects.get(pk=user_id)
-    if 'scheduled_hr_operation' in source:
-        from .scheduled_hr import can_publish_hr
-        from .hr_preset import TOOL
-        return source.get('tool') == TOOL and can_publish_hr(user, source['scheduled_hr_operation'])
+    if 'scheduled_dataset' in source:
+        from .scheduled_results import allowed
+        return permitted(user) and allowed(user, source)
     return permitted(user) and _can_replay_result(user, source)
 
 

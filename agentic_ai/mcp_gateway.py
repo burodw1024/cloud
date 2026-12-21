@@ -647,14 +647,6 @@ async def _run(config, user, query, allowed_names):
                 raise GatewayError('invalid_hr_plan', 'Unexpected HR parameters.', 422)
             plan['params'] = dict(arguments, semantic_plan=semantic_plan, version=2)
         state.update(tool=name, plan=plan)
-        if config.get('scheduled') and policy is None:
-            # Apply the unattended report contract to the selection, never to
-            # the candidate list. Do not enqueue approvals for unrelated tools.
-            from .application_scope import savings_schema_supported
-            from .loan_access import protected_tools
-            if not (savings_schema_supported(original_tools[name]) or
-                    supports_native_query(original_tools[name], await sync_to_async(protected_tools)())):
-                raise GatewayError('scheduled_report_required', 'Select a supported report tool.', 403)
         with stage(state, 'authorization'):
             options = {'policy': policy} if policy is not None else {}
             decision = await sync_to_async(_decision)(
@@ -663,13 +655,11 @@ async def _run(config, user, query, allowed_names):
         if decision and not loan_grant:
             return dict(decision, plan=plan)
         if config.get('scheduled'):
-            # Selection is identical to interactive requests. Restrict unattended
-            # execution only after resolving and authorizing the selected call.
-            if policy is not None and name == hr_tool and dataset:
-                if config.get('scheduled_destination') != 'superset':
-                    raise GatewayError('scheduled_hr_destination', 'HR reports require private Superset.', 403)
-            elif not loan_grant or getattr(loan_grant, 'access', None) is None:
-                raise GatewayError('scheduled_scope_required', 'Only scoped financial and governed HR reports can run unattended.', 403)
+            hints = original_tools[name].annotations
+            if hints and (hints.destructiveHint is True or hints.readOnlyHint is False):
+                raise GatewayError('scheduled_write', 'Run mutating tools interactively.', 403)
+            if loan_grant and getattr(loan_grant, 'access', None) is None:
+                raise GatewayError('scheduled_scope_required', 'Missing verified report access.', 403)
         if policy is not None and loan_grant:
             raise GatewayError('invalid_hr_scope', 'Use a dedicated HR aggregate tool.', 403)
         if loan_grant:
@@ -712,6 +702,7 @@ async def _run(config, user, query, allowed_names):
             if not await sync_to_async(_hr_access_current)(user, policy, dataset):
                 raise GatewayError('permission_denied', 'HR access changed. No report was displayed.', 403)
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    **({"scheduled_dataset": dataset.pk} if config.get("scheduled") else {}),
                     "answer": answer, "raw": {"structuredContent": report}}
         if loan_grant:
             try:
@@ -779,6 +770,7 @@ async def _run(config, user, query, allowed_names):
             except (ValueError, TypeError, ArithmeticError) as exc:
                 raise GatewayError("invalid_semantic_report", "Check the configured business columns and report format.") from exc
             return {"ok": True, "tool": name, "plan": plan, "tool_executed": True,
+                    **({"scheduled_dataset": dataset.pk} if config.get("scheduled") else {}),
                     "answer": answer, "raw": {"structuredContent": report}}
         if not result.isError:
             title, report = _mcp_table_presentation(name, original_tools[name].description, raw, texts)
@@ -904,7 +896,7 @@ def _cached_repeat_answer(key, user, allowed):
     return None
 
 
-def run_mcp_query(user=None, query="", session_id=None, scheduled=False, *, scheduled_destination=None):
+def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
     request_id = uuid.uuid4().hex
     started = time.monotonic()
     state, audit = {}, None
@@ -946,8 +938,7 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False, *, sche
             if cached is not None:
                 result = {**cached, "cached": True, "tool_executed": False}
             else:
-                config.update(state=state, audit_id=audit.pk, usage_meter=meter, scheduled=scheduled,
-                              scheduled_destination=scheduled_destination)
+                config.update(state=state, audit_id=audit.pk, usage_meter=meter, scheduled=scheduled)
                 result = async_to_sync(_bounded_run)(config, user, query, allowed)
     except Exception as exc:
         code, answer, status = _failure(exc, state)
