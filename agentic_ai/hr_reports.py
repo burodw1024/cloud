@@ -58,9 +58,12 @@ def validate_params(op, params):
 
 
 def extended_plan(text):
-    for op, report in REPORTS.items():
-        if not report.dated and any(text == unicodedata.normalize('NFC', q.casefold()) for q in report.questions):
-            return {'report': op, 'filters': {}}
+    from .report_match import question_key
+    key = question_key(text)
+    matches = [op for op, report in REPORTS.items()
+               if key and not report.dated and any(question_key(q) == key for q in (*report.questions, report.title))]
+    if len(matches) == 1:
+        return {'report': matches[0], 'filters': {}}
     match = re.fullmatch(r'(?:count )?employees (?:joining|who joined) between (\S+) and (\S+)', text)
     if not match:
         match = re.fullmatch(r'(\S+) থেকে (\S+) পর্যন্ত কতজন কর্মী যোগদান করেছেন', text)

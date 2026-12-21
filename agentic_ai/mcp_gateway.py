@@ -325,6 +325,10 @@ async def _select_tool(config, query, tools):
         if not tools:
             answer = 'আপনার জন্য অনুমোদিত savings report tool পাওয়া যায়নি। প্রশাসককে savings-report-এর activation, group access ও module publication যাচাই করতে বলুন।'
             return {'content': answer, 'selection_mode': 'savings_catalog'}, None
+    from .report_match import catalog_selection
+    selection = catalog_selection(config, query, tools, _validator)
+    if selection:
+        return {'selection_mode': 'catalog'}, selection
     # A validation failure happens before dispatch. Retry only model selection,
     # once, with schema-only feedback; never retry provider errors or tool calls.
     config = {**config, '_selection_date': timezone.localdate(timezone=ZoneInfo('Asia/Dhaka'))}
@@ -397,6 +401,9 @@ async def _select_tool_once(config, query, tools):
             "zeros in branch codes and member IDs. For individual member questions, use memberId "
             "when the tool declares that field; use member_id for snake_case schemas. "
             "Use the exact field names in each schema. Translate explicit calendar dates to ISO. "
+            "For a unique matching report with no required inputs, select it immediately. "
+            "Never ask for optional filters, dates or grouping values absent from the request. "
+            "If an explicit constraint cannot be represented, do not drop it or run a broader report. "
             "Omit unspecified optional fields entirely; do not send empty strings or null as placeholders. "
             "For savings tools declaring these operations, branch-wise deposits/withdrawals use branch-summary, "
             "zone-wise totals use zone-summary, and one branch by product uses period-summary. "
