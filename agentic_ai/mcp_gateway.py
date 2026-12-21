@@ -552,6 +552,13 @@ async def _run(config, user, query, allowed_names):
             await session.initialize()
         with stage(state, 'discovery'):
             tools = await discover_tools(session, allowed_names)
+            if config.get('clarify'):
+                state['_discovered'] = {t.name for t in tools if not t.annotations
+                                        or (t.annotations.destructiveHint is not True
+                                            and t.annotations.readOnlyHint is not False)}
+                state['_readonly'] = {t.name for t in tools if t.annotations
+                                      and t.annotations.readOnlyHint is True
+                                      and t.annotations.destructiveHint is not True}
         if not tools:
             return {"ok": False, "status": "blocked", "code": "no_tools", "http_status": 403, "answer": NO_TOOLS}
         from .application_scope import ApplicationLoanGrant, SCOPE_FIELD
@@ -654,6 +661,10 @@ async def _run(config, user, query, allowed_names):
         loan_grant = decision if isinstance(decision, (LoanGrant, FixedLoanGrant, ApplicationLoanGrant)) else None
         if decision and not loan_grant:
             return dict(decision, plan=plan)
+        if config.get('confirmed_tool'):
+            hints = original_tools[name].annotations
+            if hints and (hints.destructiveHint is True or hints.readOnlyHint is False):
+                raise GatewayError('confirmation_changed', 'The tool has changed. Enter a fresh request.', 403)
         if config.get('scheduled'):
             hints = original_tools[name].annotations
             if hints and (hints.destructiveHint is True or hints.readOnlyHint is False):
@@ -896,7 +907,7 @@ def _cached_repeat_answer(key, user, allowed):
     return None
 
 
-def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
+def run_mcp_query(user=None, query="", session_id=None, scheduled=False, *, module="", confirmed_tool="", clarify=False):
     request_id = uuid.uuid4().hex
     started = time.monotonic()
     state, audit = {}, None
@@ -920,6 +931,11 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
     try:
         with stage(state, 'permissions'):
             allowed = _authorized_names(user)
+            if module:
+                allowed &= set(AgentTool.objects.filter(module__slug=module, module__is_active=True)
+                               .values_list('name', flat=True))
+            if confirmed_tool:
+                allowed &= {confirmed_tool}
         if not allowed:
             result = {"ok": False, "status": "blocked", "code": "no_tools", "http_status": 403, "answer": NO_TOOLS}
         else:
@@ -932,13 +948,14 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
             config['_policies'] = allowed_policies(user, allowed, config['_datasets'])
             if not allowed:
                 raise GatewayError('permission_denied', NO_TOOLS, 403)
-            if not scheduled and not config['_datasets']:
+            if not scheduled and not confirmed_tool and not config['_datasets']:
                 repeat_key = _repeat_answer_key(user, query, config, allowed)
             cached = _cached_repeat_answer(repeat_key, user, allowed) if repeat_key else None
             if cached is not None:
                 result = {**cached, "cached": True, "tool_executed": False}
             else:
-                config.update(state=state, audit_id=audit.pk, usage_meter=meter, scheduled=scheduled)
+                config.update(state=state, audit_id=audit.pk, usage_meter=meter, scheduled=scheduled,
+                              clarify=clarify and not scheduled, confirmed_tool=confirmed_tool)
                 result = async_to_sync(_bounded_run)(config, user, query, allowed)
     except Exception as exc:
         code, answer, status = _failure(exc, state)
@@ -948,6 +965,14 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False):
         result.pop("completed", None)
         if state.get("dispatched") and not state.get("completed"):
             result.update(outcome_unknown=True, answer=answer + " Execution may have started. Check the backend before retrying.")
+    if clarify and not scheduled and not state.get('dispatched') and state.get('_discovered'):
+        from .query_clarification import RECOVERABLE, suggestions
+        if result.get('kind') == 'clarification' or result.get('code') in RECOVERABLE:
+            try:
+                result['_choices'] = suggestions(user, query, state['_discovered'] & allowed,
+                                                 config['_policies'], config['_datasets'], module, config)
+            except Exception:
+                logger.warning('Question suggestions unavailable for request %s', request_id)
     cacheable = repeat_key and state.get("_cacheable_answer") and result.get("ok")
     answer_to_cache = dict(result) if cacheable else None
     from .usage_meter import parse_prices, summarize_usage
