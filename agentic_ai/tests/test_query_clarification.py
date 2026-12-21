@@ -105,3 +105,46 @@ class ClarificationTests(TestCase):
         token = offer(req, 'inventory', 'stock', {'_choices': [('Stock', 'stock')]})['clarification_id']
         self.assertIn('Cancelled', resolve(req, 'inventory', 'না', token)[2])
         self.assertIn('expired', resolve(req, 'inventory', 'yes', token)[2])
+
+    def test_context_preview_and_confirmation(self):
+        from agentic_ai.query_clarification import remember, recall
+        req = SimpleNamespace(user=self.user, session=self.client.session)
+        last = dict(ok=True, tool_executed=True, answer='private rows')
+        remember(req, 'inventory', 'Warehouse stock 005', last)
+        token = last['context_id']
+        self.assertIsNone(recall(req, 'other', token))
+        self.assertIsNone(recall(SimpleNamespace(user=User(pk=999), session=req.session), 'inventory', token))
+        self.assertIsNone(recall(SimpleNamespace(user=self.user, session=SimpleNamespace(session_key='x')),
+                                 'inventory', token))
+        config = dict(provider='ollama', model='test')
+        with (patch.object(gateway, 'gateway_enabled', return_value=True),
+              patch.object(gateway, 'load_config', return_value=config),
+              patch.object(gateway, '_bounded_run') as run,
+              patch.object(gateway, '_model_response', return_value={'message': {
+                  'content': '{"action":"preview","question":"Warehouse stock 005 last month"}'}}) as model):
+            preview = self.client.post('/ask/', dict(message='shudhu last month', module='inventory',
+                                       context_id=token), content_type='application/json').json()
+            self.assertEqual(preview.get('choices'), ['Warehouse stock 005 last month'], preview)
+            self.assertNotIn('private rows', str(model.await_args))
+            run.assert_not_called()
+            self.assertEqual(recall(req, 'inventory', preview['context_id'])['question'], preview['choices'][0])
+            run.return_value = dict(ok=True, answer='done', tool_executed=True)
+            self.ask('yes', preview['clarification_id'])
+            self.assertEqual(run.await_args.args[2], preview['choices'][0])
+
+    async def test_untrusted_context_outputs(self):
+        from agentic_ai.query_clarification import interpret_reply
+        config = dict(provider='openai', model='test')
+        with patch.object(gateway, '_model_response') as model:
+            for output in ('bad', '{"action":"preview","question":"Stock 5"}',
+                           '{"action":"new","tool":"other"}', '{"action":"ask","question":"Which date?"}',
+                           '{"action":"new"}'):
+                model.return_value = {'choices': [{'message': {'content': output}}]}
+                result = await interpret_reply(config, 'Dhaka', {'question': 'stock 005'})
+                if output == '{"action":"new"}':
+                    self.assertIsNone(result)
+                else:
+                    self.assertFalse(result['tool_executed'])
+                    self.assertNotIn('_choices', result)
+            model.side_effect = TimeoutError
+            self.assertFalse((await interpret_reply(config, 'Dhaka', {'question': 'stock'}))['tool_executed'])
