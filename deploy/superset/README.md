@@ -23,7 +23,7 @@ This removes all pod-startup package downloads. From your on-prem release
 directory after pulling main:
 
 ```bash
-export EXISTING_SUPERSET_IMAGE="192.168.1.224:80/superset:4.1.2-pg-$(date -u +%Y%m%d%H%M%S)"
+export EXISTING_SUPERSET_IMAGE="192.168.150.224:80/superset:4.1.2-pg-$(date -u +%Y%m%d%H%M%S)"
 docker build --network=host --platform=linux/amd64 \
   --tag "$EXISTING_SUPERSET_IMAGE" source/deploy/superset
 docker run --rm --network=none --entrypoint python \
@@ -147,7 +147,7 @@ For the reported HTTP-registry/HTTPS-client mismatch, copy
 `configure_registry.py` onto 192.168.1.176 and execute it with sudo/Python 3.11+.
 It refuses any other node IP, checks the current CRI endpoint, identifies the
 active containerd configuration, backs up changed files, and configures HTTP
-only for 192.168.1.224:80. Existing config_path is reused. If config_path is
+only for 192.168.150.224:80. Existing config_path is reused. If config_path is
 unset, it edits containerd 1.x/version-2 or 2.x/version-3 syntax without replacing
 other runtime settings; imported/unsupported layouts stop for inspection.
 The script validates the candidate, restarts containerd so the running CRI service reloads the on-disk registry

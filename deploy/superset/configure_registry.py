@@ -11,11 +11,11 @@ import tempfile
 import time
 import tomllib
 
-REGISTRY = '192.168.1.224:80'
+REGISTRY = '192.168.150.224:80'
 NODE_IP = '192.168.1.176'
-HOSTS = '''server = "http://192.168.1.224:80"
+HOSTS = '''server = "http://192.168.150.224:80"
 
-[host."http://192.168.1.224:80"]
+[host."http://192.168.150.224:80"]
   capabilities = ["pull", "resolve"]
 '''
 

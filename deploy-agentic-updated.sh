@@ -10,8 +10,8 @@ UPDATE_CONTEXTFORGE_TIMEOUTS="${UPDATE_CONTEXTFORGE_TIMEOUTS:-0}"
 RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-$(python3 -c 'import secrets; print(secrets.token_hex(3))')"
 export RELEASE_ID
 export MIGRATION_JOB="buro-django-release-$RELEASE_ID"
-export APP_IMAGE="192.168.1.224:80/buro-django:$RELEASE_ID"
-export NGINX_IMAGE="192.168.1.224:80/buro-nginx:$RELEASE_ID"
+export APP_IMAGE="192.168.150.224:80/buro-django:$RELEASE_ID"
+export NGINX_IMAGE="192.168.150.224:80/buro-nginx:$RELEASE_ID"
 TLS_CERT="${PUBLIC_CA_FILE:-${TLS_CERT:-$HOME/.config/agentic/tls/tls.crt}}"
 TLS_SECRET="${TLS_SECRET:-buro-django-tls}"
 WORKER_SSH=dw@192.168.1.99
@@ -211,7 +211,7 @@ for image in "$APP_IMAGE" "$NGINX_IMAGE"; do
   if ! docker push "$image" > "$STAGE/registry-push.log" 2>&1; then
     if grep -Eiq 'unauthorized|authentication required|denied' "$STAGE/registry-push.log"; then
       echo 'Registry authentication required; Docker will prompt privately.'
-      docker login 192.168.1.224:80
+      docker login 192.168.150.224:80
       docker push "$image"
     else
       cat "$STAGE/registry-push.log" >&2

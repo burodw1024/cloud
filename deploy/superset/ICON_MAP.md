@@ -13,7 +13,7 @@ git -C source -c pull.rebase=false pull --ff-only origin main
 
 MAP_RELEASE="$(date -u +%Y%m%d%H%M%S)"
 MAP_BUILD_DIR="$PWD/superset-icon-map-build-$MAP_RELEASE"
-export EXISTING_SUPERSET_IMAGE="192.168.1.224:80/superset:4.1.2-iconmap-$MAP_RELEASE"
+export EXISTING_SUPERSET_IMAGE="192.168.150.224:80/superset:4.1.2-iconmap-$MAP_RELEASE"
 MAP_ARCHIVE="superset-icon-map-$MAP_RELEASE.tar.gz"
 
 python3 source/deploy/superset/prepare_icon_map.py --output "$MAP_BUILD_DIR"

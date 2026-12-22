@@ -69,7 +69,7 @@ paths, admin kubectl context mamun, registry access, and dw@192.168.1.99 SSH acc
 If those variables are not already configured, set them to the actual existing
 files. Do not create replacement secrets or paste credentials into chat.
 
-It builds/tests the reviewed source, pushes the images to 192.168.1.224:80,
+It builds/tests the reviewed source, pushes the images to 192.168.150.224:80,
 copies/checksums/imports them into worker-99 containerd, backs up the existing
 SQLite data, updates settings, and deploys namespace rag. It validates effective
 settings and runs an authenticated report test. Follow ONPREM.md for retained
