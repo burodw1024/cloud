@@ -46,10 +46,25 @@ def requested_plan(question):
         category = gender['prefix'] or gender['suffix']
         return dict(plan, dimension='gender',
                     category={'women': 'female', 'men': 'male'}.get(category, category))
-    gender_bn = re.fullmatch(r'(?:মোট )?(নারী|মহিলা|পুরুষ) (?:কর্মী|কর্মচারী)(?:র? সংখ্যা কত| কতজন| কত)', text)
-    if gender_bn:
-        return dict(plan, dimension='gender',
-                    category='male' if gender_bn[1] == 'পুরুষ' else 'female')
+    # Compose the count intent from grammatical slots, not a list of
+    # complete utterances. Both question-word orders are common in Bangla.
+    # Every token must be consumed; never discard a date, branch or status.
+    bn_gender = r'(?P<category>নারী|মহিলা|পুরুষ)'
+    bn_worker = r'(?:কর্মী|কর্মচারী|স্টাফ)(?:র|দের)?'
+    bn_total = r'(?:(?:মোট|সর্বমোট) )?'
+    bn_how_many = r'কত(?:জন| জন)?'
+    bn_count = r'(?:সংখ্যা(?: ' + bn_how_many + r')?|' + bn_how_many + r')'
+    bn_ending = r'(?: আছে| আছেন| রয়েছে| রয়েছেন| রয়েছেন)?'
+    for grammar in (
+        bn_total + bn_gender + ' ' + bn_worker + ' ' + bn_count + bn_ending,
+        bn_total + bn_how_many + ' ' + bn_gender + ' ' + bn_worker
+        + r'(?: সংখ্যা)?' + bn_ending,
+        r'(?:মোট|সর্বমোট) ' + bn_gender + ' ' + bn_worker,
+    ):
+        gender_bn = re.fullmatch(grammar, text)
+        if gender_bn:
+            return dict(plan, dimension='gender',
+                        category='male' if gender_bn['category'] == 'পুরুষ' else 'female')
     if text in _TOTAL or re.fullmatch(r'(?:what is (?:the )?)?(?:total )?number of employees', text):
         return dict(plan, dimension='overall')
     if text in _GROUPS and text.endswith('কত'):
