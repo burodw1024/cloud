@@ -295,3 +295,75 @@ class ClarificationTests(TestCase):
                          'female employee count by department', 'top 3 branches by employee count last year'):
             with self.assertRaises(ValueError):
                 requested_plan(question)
+
+
+    def test_bangla_count_word_order_and_filter_safety(self):
+        from agentic_ai.hr_intent import requested_plan
+        for category, label in (('female', 'নারী'), ('female', 'মহিলা'), ('male', 'পুরুষ')):
+            for noun in ('কর্মী', 'কর্মচারী', 'স্টাফ'):
+                for question in (f'কত {label} {noun}র সংখ্যা?',
+                                 f'কতজন {label} {noun} আছেন?',
+                                 f'মোট {label} {noun}',
+                                 f'{label} {noun}র সংখ্যা কত?'):
+                    with self.subTest(question=question):
+                        self.assertEqual(requested_plan(question),
+                            dict(metric='employee_count', dimension='gender', category=category))
+        for question in ('কত নারী কর্মচারীর সংখ্যা ঢাকায়?',
+                         '২০২৫ সালে কত নারী কর্মচারীর সংখ্যা?',
+                         'মোট সক্রিয় নারী কর্মী কতজন?',
+                         'মোট নারী কর্মী বিভাগভিত্তিক কতজন?',
+                         'না নারী কর্মচারীর সংখ্যা কত?'):
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                requested_plan(question)
+
+    async def test_equivalent_complete_question_skips_pending_clarification(self):
+        from agentic_ai.query_clarification import interpret_reply
+        config = dict(provider='ollama', model='test')
+        with patch.object(gateway, '_model_response') as model:
+            self.assertIsNone(await interpret_reply(config, 'কত নারী কর্মচারীর সংখ্যা?',
+                {'question': 'মোট নারী কর্মী কতজন?', 'prompt': 'Which filter?'}))
+            model.assert_not_awaited()
+
+    def test_confirmed_freeform_filter_prompt_cannot_loop(self):
+        initial = dict(ok=True, kind='clarification',
+                       _choices=[('কত নারী কর্মচারীর সংখ্যা?', 'stock')])
+        question = dict(ok=True, kind='clarification', tool_executed=False,
+                        answer='কোন সিলেক্টর বা ফিল্টারে এই প্রশ্নটি প্রয়োগ করতে হবে?')
+        with patch.object(api, 'execute_query', side_effect=[initial, question]) as run:
+            first = self.ask('মোট নারী কর্মী কতজন?')
+            result = self.ask('হ্যাঁ', first['clarification_id'])
+            self.assertEqual(result['code'], 'confirmed_query_unresolved')
+            self.assertNotIn('clarification_id', result)
+            self.assertNotIn('context_id', result)
+            self.assertEqual(run.call_count, 2)
+
+    def test_confirmed_live_required_fields_are_preserved(self):
+        initial = dict(ok=True, kind='clarification', _choices=[('Stock', 'stock')])
+        missing = dict(ok=True, kind='clarification', tool_executed=False,
+                       missing_fields=['warehouse_code'], answer='Which warehouse code?')
+        with patch.object(api, 'execute_query', side_effect=[initial, missing]):
+            first = self.ask('Stock report')
+            result = self.ask('yes', first['clarification_id'])
+            self.assertEqual(result['missing_fields'], ['warehouse_code'])
+            self.assertEqual(result['kind'], 'clarification')
+
+
+    def test_catalog_cannot_rewrite_complete_governed_filters(self):
+        from agentic_ai import query_clarification as clarification
+        capabilities = [
+            ('hr', 'employee_gender_summary', {'canonical_forms': ['Employee count by gender for <category>']}),
+            ('other', '', {'description': 'Other report'}),
+        ]
+        with (patch.object(clarification, 'reporting_capabilities', return_value=capabilities),
+              patch.object(clarification, 'propose_catalog_question') as propose,
+              patch('agentic_ai.semantic_engine.compile_plan') as compiler):
+            for reply in (
+                {'action': 'preview', 'index': 0, 'question': 'মোট পুরুষ কর্মী কতজন?'},
+                {'action': 'preview', 'index': 1, 'question': 'Employee count'},
+            ):
+                propose.return_value = reply
+                answer = clarification.catalog_assistance(self.user, 'কত নারী কর্মচারীর সংখ্যা?',
+                    {'hr', 'other'}, {'hr': {}}, {'hr': {}}, dict(provider='ollama', model='test'))
+                self.assertNotIn('_choices', answer)
+                self.assertFalse(answer['tool_executed'])
+            compiler.assert_not_called()
