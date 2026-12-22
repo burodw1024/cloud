@@ -198,16 +198,24 @@ def agentic_query_api(request):
         logger.error("Agent execution cache is unavailable")
         return _response({"ok": False, "error": "Request coordination is unavailable; no tool was executed."}, 503)
     try:
-        from .query_clarification import resolve, offer, remember, recall
+        from .query_clarification import resolve, offer, remember, recall, tokens
         original = query
         query, confirmed_tool, notice = resolve(request, module, query, token)
         # Module starters and follow-up previews may have no pinned tool.
         selected = bool(token and not notice and (confirmed_tool or query != original))
         continuing = turn and not notice and not selected
         context = recall(request, module, turn) if continuing else None
-        if continuing and not context:
-            notice = 'Conversation expired. Please ask the full question again.'
-        if notice:
+        expired = continuing and not context
+        if expired and len(tokens(query)) >= 2:
+            result = offer(request, module, query, dict(
+                ok=True, kind='clarification', tool_executed=False,
+                _choices=[(query, '')], _fresh_question=True,
+                answer='Conversation expired.'))
+            remember(request, module, query, result)
+        elif expired:
+            result = dict(ok=True, kind='clarification', tool_executed=False,
+                          answer='Conversation expired. Please include the report and its filters.')
+        elif notice:
             result = dict(ok=True, kind='clarification', answer=notice, tool_executed=False)
             if notice.startswith(('Please select', 'Choose a number')):
                 result['clarification_id'] = token
