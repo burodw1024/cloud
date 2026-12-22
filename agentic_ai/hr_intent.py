@@ -32,6 +32,20 @@ def requested_plan(question):
                 'how many active employees do we have', 'active employee count',
                 'total active employees', 'সক্রিয় কর্মী কতজন', 'মোট সক্রিয় কর্মী কতজন'}:
         return dict(plan, dimension='employment_status', category='regular')
+    # Whole-question grammar for category-filtered counts; the same governed
+    # plan validation checks every word and rejects unrepresented extra filters.
+    gender = re.fullmatch(
+        r'(?:(?:how many|count(?: of)?|(?:what is )?(?:the )?number of) '
+        r'(?P<prefix>female|male|women|men) employees(?: are there| do we have)?'
+        r'|(?P<suffix>female|male|women|men) employee counts?)', text)
+    if gender:
+        category = gender['prefix'] or gender['suffix']
+        return dict(plan, dimension='gender',
+                    category={'women': 'female', 'men': 'male'}.get(category, category))
+    gender_bn = re.fullmatch(r'(?:মোট )?(নারী|মহিলা|পুরুষ) (?:কর্মী|কর্মচারী)(?: সংখ্যা কত| কতজন| কত)', text)
+    if gender_bn:
+        return dict(plan, dimension='gender',
+                    category='male' if gender_bn[1] == 'পুরুষ' else 'female')
     if text in _TOTAL:
         return dict(plan, dimension='overall')
     if text in _GROUPS and text.endswith('কত'):
