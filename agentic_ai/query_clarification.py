@@ -301,10 +301,20 @@ def catalog_assistance(user, query, names, policies, datasets, config):
             or re.findall(r'\d+', query) != re.findall(r'\d+', question)):
         return fallback
     name, operation, _ = capabilities[index]
+    try:
+        original_plan = requested_plan(query)
+    except ValueError:
+        original_plan = None
+    # Never redirect a complete governed query to a different, guessed tool.
+    # If it could not execute, the user needs to know rather than lose filters.
+    if original_plan is not None and name not in policies:
+        return fallback
     if name in policies:
         # A guessed plan cannot replace the independent HR validation.
         try:
             plan = requested_plan(question)
+            if original_plan is not None and plan != original_plan:
+                return fallback
             selected = plan.get('report') or ROUTES[plan['dimension']]
             if selected != operation:
                 return fallback
@@ -409,12 +419,17 @@ async def interpret_reply(config, query, context):
         current_plan = requested_plan(query)
     except ValueError:
         current_plan = None
-    if current_plan and not context.get('prompt') and not pinned:
+    if current_plan and not pinned:
         try:
             previous_plan = requested_plan(context['question'])
         except (KeyError, ValueError):
             previous_plan = None
-        if previous_plan and (
+        # A repeated or equivalent, independently parsed complete question
+        # needs no model-mediated confirmation, even after a pending prompt.
+        # Equality includes every validated filter, group and ranking.
+        if previous_plan == current_plan:
+            return None
+        if not context.get('prompt') and previous_plan and (
                 previous_plan == {'metric': 'employee_count', 'dimension': 'overall'}
                 or previous_plan.get('dimension') in {'gender', 'employment_status'}
                 and set(previous_plan) == {'metric', 'dimension'}
