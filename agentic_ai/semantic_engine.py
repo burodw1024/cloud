@@ -65,6 +65,8 @@ def compile_plan(policy, entry, plan, question):
     if isinstance(plan, dict) and 'report' in plan:
         if plan != requested_plan(question):
             raise ValueError('Question and report differ')
+        if 'limit' in plan and not (type(plan['limit']) is int and 1 <= plan['limit'] <= policy['max_rows']):
+            raise ValueError('Ranking exceeds the configured report limit')
         return compile_extended(policy, entry, plan)
     validate(plan, schema(policy, entry))
     dimension = plan['dimension']

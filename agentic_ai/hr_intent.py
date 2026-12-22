@@ -21,8 +21,12 @@ _GROUPS = {unicodedata.normalize('NFC', key): value for key, value in _GROUPS.it
 
 def requested_plan(question):
     """Refuse unaccounted words. A plan schema alone cannot detect omitted filters."""
-    text = ' '.join(unicodedata.normalize('NFC', question).casefold().split()).rstrip('?.।').strip()
+    text = ' '.join(unicodedata.normalize('NFC', question).casefold().split()).rstrip('?.।!').strip()
     text = re.sub(r'^(?:please )?(?:show (?:me )?|give me |list )?(?:the )?', '', text)
+    # Normalize only unambiguous workforce nouns. Other words (including
+    # negations, dates and qualifiers) must be consumed by the full grammar.
+    text = re.sub(r'\b(?:staff members|staff|workers|personnel)\b', 'employees', text)
+    text = re.sub(r'\bemployees counts?\b', 'employee count', text)
     from .hr_reports import extended_plan
     extra = extended_plan(text)
     if extra:
@@ -32,7 +36,21 @@ def requested_plan(question):
                 'how many active employees do we have', 'active employee count',
                 'total active employees', 'সক্রিয় কর্মী কতজন', 'মোট সক্রিয় কর্মী কতজন'}:
         return dict(plan, dimension='employment_status', category='regular')
-    if text in _TOTAL:
+    # Whole-question grammar for category-filtered counts; the same governed
+    # plan validation checks every word and rejects unrepresented extra filters.
+    gender = re.fullmatch(
+        r'(?:(?:how many|count(?: of)?|(?:what is )?(?:the )?(?:total )?number of) '
+        r'(?P<prefix>female|male|women|men) employees(?: are there| do we have)?'
+        r'|(?:total )?(?P<suffix>female|male|women|men) employee counts?)', text)
+    if gender:
+        category = gender['prefix'] or gender['suffix']
+        return dict(plan, dimension='gender',
+                    category={'women': 'female', 'men': 'male'}.get(category, category))
+    gender_bn = re.fullmatch(r'(?:মোট )?(নারী|মহিলা|পুরুষ) (?:কর্মী|কর্মচারী)(?:র? সংখ্যা কত| কতজন| কত)', text)
+    if gender_bn:
+        return dict(plan, dimension='gender',
+                    category='male' if gender_bn[1] == 'পুরুষ' else 'female')
+    if text in _TOTAL or re.fullmatch(r'(?:what is (?:the )?)?(?:total )?number of employees', text):
         return dict(plan, dimension='overall')
     if text in _GROUPS and text.endswith('কত'):
         return dict(plan, dimension=_GROUPS[text])

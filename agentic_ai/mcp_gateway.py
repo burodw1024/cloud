@@ -582,6 +582,10 @@ async def _run(config, user, query, allowed_names):
                 state['_readonly'] = {t.name for t in tools if t.annotations
                                       and t.annotations.readOnlyHint is True
                                       and t.annotations.destructiveHint is not True}
+                state['_read_schemas'] = {
+                    t.name: t.inputSchema for t in tools if t.name in state['_readonly']
+                    and len(json.dumps(t.inputSchema, ensure_ascii=False)) <= 4000
+                }
         if not tools:
             return {"ok": False, "status": "blocked", "code": "no_tools", "http_status": 403, "answer": NO_TOOLS}
         from .application_scope import ApplicationLoanGrant, SCOPE_FIELD
@@ -635,8 +639,8 @@ async def _run(config, user, query, allowed_names):
                 if 'report' in semantic_plan:
                     raise GatewayError('invalid_hr_plan', 'Check report activation, access policy, dates and MCP schema.', 422) from exc
                 raise GatewayError('invalid_hr_plan', (
-                    'Could not verify the full question. Try “Count employees by gender”, '
-                    '“Show the top 2 employment statuses by employee count” or “মোট কর্মী কতজন?”'
+                    'Could not verify the full question against the active HR report definitions. '
+                    'The metric, grouping and every requested filter must be supported.'
                 ), 422) from exc
         from .native_loan_query import supports_native_query, validate_native_call, present_native_query
         selected_tool = next(tool for tool in tools if tool.name == name)
@@ -1001,11 +1005,18 @@ def run_mcp_query(user=None, query="", session_id=None, scheduled=False, *, modu
         if state.get("dispatched") and not state.get("completed"):
             result.update(outcome_unknown=True, answer=answer + " Execution may have started. Check the backend before retrying.")
     if clarify and not scheduled and not result.get('missing_fields') and not result.get('_choices') and not result.get('_turn_question') and not state.get('dispatched') and state.get('_discovered'):
-        from .query_clarification import RECOVERABLE, suggestions
+        from .query_clarification import RECOVERABLE, suggestions, catalog_assistance
         if result.get('kind') == 'clarification' or result.get('code') in RECOVERABLE:
             try:
-                result['_choices'] = suggestions(user, query, state['_discovered'] & allowed,
-                                                 config['_policies'], config['_datasets'], module, config)
+                names = state['_discovered'] & allowed
+                assistance = catalog_assistance(user, query, names, config['_policies'],
+                                                config['_datasets'], config)
+                if assistance is not None:
+                    result.update(assistance)
+                    result.pop('http_status', None)
+                else:
+                    result['_choices'] = suggestions(user, query, names, config['_policies'],
+                                                     config['_datasets'], module, config)
             except Exception:
                 logger.warning('Question suggestions unavailable for request %s', request_id)
     cacheable = repeat_key and state.get("_cacheable_answer") and result.get("ok")
