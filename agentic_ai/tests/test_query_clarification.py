@@ -225,3 +225,73 @@ class ClarificationTests(TestCase):
             result = await interpret_reply(config, '005',
                 {'question': 'Warehouse stock'})
             self.assertNotIn('_choices', result)
+
+    def test_catalog_assistance_for_natural_questions_and_unsupported_filters(self):
+        from agentic_ai import query_clarification as clarification
+        capabilities = [
+            ('hr', 'employee_gender_summary', {'canonical_forms': ['Employee count by gender for <category>']}),
+            ('savings', 'branch-summary', {'catalog': {'dataset': 'Savings'}}),
+        ]
+        config = dict(provider='ollama', model='test')
+        with (patch.object(clarification, 'reporting_capabilities', return_value=capabilities),
+              patch.object(clarification, 'propose_catalog_question') as propose,
+              patch('agentic_ai.semantic_engine.compile_plan') as compile_plan):
+            def ask(q, reply):
+                propose.return_value = reply
+                return clarification.catalog_assistance(self.user, q, {'hr', 'savings'},
+                    {'hr': {}}, {'hr': {}}, config)
+            result = ask('How many ladies are working here?', {
+                'action': 'preview', 'index': 0, 'question': 'Employee count by gender for female'})
+            self.assertEqual(result['_choices'], [('Employee count by gender for female', 'hr')])
+            self.assertFalse(result['tool_executed'])
+            compile_plan.assert_called_once()
+            result = ask('Show savings branch 005', {
+                'action': 'preview', 'index': 1, 'question': 'Savings report for branch 005'})
+            self.assertEqual(result['_choices'], [('Savings report for branch 005', 'savings')])
+            for reply in (
+                {'action': 'preview', 'index': 1, 'question': 'Savings report for branch 5'},
+                {'action': 'preview', 'index': 9, 'question': 'Savings report for branch 005'},
+                {'action': 'unsupported'},
+            ):
+                result = ask('Show savings branch 005', reply)
+                self.assertNotIn('_choices', result)
+                self.assertFalse(result['tool_executed'])
+            result = ask('Show female employees by department', {
+                'action': 'preview', 'index': 0, 'question': 'female employee count by department'})
+            self.assertNotIn('_choices', result)
+            result = ask('Show savings report', {'action': 'ask', 'question': 'Which branch code?'})
+            self.assertEqual(result['answer'], 'Which branch code?')
+
+    def test_expired_context_can_confirm_exact_new_question(self):
+        with patch.object(api, 'execute_query', return_value=dict(ok=True, answer='done', tool_executed=True)) as run:
+            result = self.client.post('/ask/', dict(module='inventory', message='Warehouse stock 005',
+                context_id='expired'), content_type='application/json').json()
+            self.assertEqual(result['choices'], ['Warehouse stock 005'])
+            run.assert_not_called()
+            self.ask('yes', result['clarification_id'])
+            self.assertEqual(run.call_args.kwargs['query'], 'Warehouse stock 005')
+
+    def test_governed_group_ranking_is_compositional_and_preserves_constraints(self):
+        from agentic_ai.hr_intent import requested_plan
+        from agentic_ai.hr_reports import extended_result
+        for question, operation in (
+            ('top 3 departments by employee count', 'employee_department_summary'),
+            ('top 3 branches by employee count', 'employee_branch_summary'),
+            ('top 3 job titles by employee count', 'employee_designation_summary'),
+        ):
+            self.assertEqual(requested_plan(question),
+                dict(report=operation, filters={}, order='desc', limit=3))
+        self.assertEqual(requested_plan('total number of female staff'),
+            dict(metric='employee_count', dimension='gender', category='female'))
+        plan = requested_plan('which department has the most employees')
+        raw = dict(ok=True, operation=plan['report'], data={'result': {'truncated': False}})
+        _, results = extended_result(plan, raw, [
+            {'DEPARTMENT': 'IT', 'TOTAL_EMPLOYEES': 10},
+            {'DEPARTMENT': 'Operations', 'TOTAL_EMPLOYEES': 100},
+            {'DEPARTMENT': 'Finance', 'TOTAL_EMPLOYEES': 20},
+        ])
+        self.assertEqual(results['rows'], [{'DEPARTMENT': 'Operations', 'TOTAL_EMPLOYEES': 100}])
+        for question in ('top 3 departments by employee count in Dhaka',
+                         'female employee count by department', 'top 3 branches by employee count last year'):
+            with self.assertRaises(ValueError):
+                requested_plan(question)
