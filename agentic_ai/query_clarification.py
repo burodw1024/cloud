@@ -160,6 +160,7 @@ def suggestions(user, query, names, policies, datasets, module, config=None):
 
 def offer(request, module, query, result):
     choices = result.pop('_choices', None)
+    fresh_question = result.pop('_fresh_question', False)
     if not choices:
         if (result.get('code') in RECOVERABLE and not result.get('outcome_unknown')
                 and not result.get('tool_executed') and not result.get('approval_required')):
@@ -174,6 +175,9 @@ def offer(request, module, query, result):
             'Reply with a number or edit the full question. Check all filters before running.')
     if len(choices) == 1:
         hint = ('সম্মত হলে হ্যাঁ লিখুন।' if bn else 'Reply yes to run it, or edit the question first.')
+    if fresh_question:
+        intro = ('আগের প্রশ্নের ফিল্টার বাদ দিয়ে নতুন প্রশ্ন হিসেবে চালাবেন?' if bn else
+                 'Run this as a new question, without the previous question’s filters?')
     questions = [q for q, _ in choices]
     lines = [f'{i}. {q}' for i, q in enumerate(questions, 1)]
     return dict(ok=True, kind='clarification', tool_executed=False, choices=questions,
@@ -240,6 +244,36 @@ async def interpret_reply(config, query, context):
                     answer='Please send the full question including all filters. / সম্পূর্ণ প্রশ্নটি লিখুন।')
     if len(query) > 400:
         return fallback
+
+    # A complete governed question may run normally if the previous question
+    # had no constraints to carry forward. Pending or filtered context still
+    # goes through contextual handling, never silently discarding filters.
+    from .hr_intent import requested_plan
+    try:
+        current_plan = requested_plan(query)
+    except ValueError:
+        current_plan = None
+    if current_plan and not context.get('prompt') and not pinned:
+        try:
+            previous_plan = requested_plan(context['question'])
+        except (KeyError, ValueError):
+            previous_plan = None
+        if previous_plan and (
+                previous_plan == {'metric': 'employee_count', 'dimension': 'overall'}
+                or previous_plan.get('dimension') in {'gender', 'employment_status'}
+                and set(previous_plan) == {'metric', 'dimension'}
+                or previous_plan.get('report') and previous_plan.get('filters') == {}):
+            return None
+
+    def unavailable():
+        # Do not execute or rewrite when the classifier is unavailable. Offer
+        # the exact submitted text as an explicitly fresh question instead.
+        # This works for every module and preserves all text/numeric filters.
+        if current_plan or len(tokens(query)) >= 2:
+            return dict(fallback, _choices=[(query, '')], _fresh_question=True,
+                        _turn_question=query)
+        return fallback
+
     payload = dict(model=config['model'], stream=False, messages=[
         {'role': 'system', 'content': (
             'Classify the latest reply in an analytics conversation. Understand English, Bangla, '
@@ -257,13 +291,13 @@ async def interpret_reply(config, query, context):
     if config['provider'] == 'ollama':
         payload.update(think=False, format='json', options={'temperature': 0, 'num_predict': 200})
     try:
-        body = await asyncio.wait_for(_model_response(config, payload), timeout=6)
+        body = await asyncio.wait_for(_model_response(config, payload), timeout=30)
         message = body['message'] if config['provider'] == 'ollama' else body['choices'][0]['message']
         data = json.loads(message['content'])
     except Exception:
-        return fallback
+        return unavailable()
     if not isinstance(data, dict):
-        return fallback
+        return unavailable()
     if data == {'action': 'new'}:
         return None
     text = data.get('question')
