@@ -237,16 +237,19 @@ def agentic_query_api(request):
                         and not result.get('missing_fields')
                         and not result.get('tool_executed') and not result.get('approval_required')
                         and not result.get('outcome_unknown')):
-                    answer = result.get('answer', '').strip()
-                    if (answer.endswith(('?', '？')) and len(answer) <= 300
-                            and not re.search(r'\d[.)]|did you mean|choose again|select one', answer, re.I)):
-                        result['needs_detail'] = True
-                    else:
-                        result.update(ok=False, kind='selection_failed', http_status=422,
-                                  code='confirmed_query_unresolved',
-                                  answer='Could not match the selected question to a report. '
-                                         'No tool ran. Enter the full question with required filters '
-                                         'or ask an administrator to check report settings.')
+                    # A free-form model question is not proof of a missing
+                    # required input. Only the live-schema missing_fields
+                    # path above may request details after confirmation.
+                    bn = bool(re.search(r'[\u0980-\u09ff]', query))
+                    answer = (
+                        'নির্বাচিত প্রশ্নের জন্য অনুমোদিত রিপোর্ট যাচাই করা যায়নি। '
+                        'কোনো রিপোর্ট চালানো হয়নি। প্রশাসককে রিপোর্টের সেটিংস যাচাই করতে বলুন।'
+                        if bn else
+                        'Could not match the selected question to an authorized report. '
+                        'No tool ran. Ask an administrator to check report settings.'
+                    )
+                    result.update(ok=False, kind='selection_failed', http_status=422,
+                                  code='confirmed_query_unresolved', answer=answer)
             else:
                 result = offer(request, module, query, result)
             if result.get('kind') == 'clarification':
