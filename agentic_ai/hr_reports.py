@@ -46,6 +46,46 @@ REPORTS = {
 }
 
 
+
+# Only dimensions with reviewed, authorized aggregate count operations.
+GROUP_REPORTS = {
+    'branch': 'employee_branch_summary', 'branches': 'employee_branch_summary',
+    'department': 'employee_department_summary', 'departments': 'employee_department_summary',
+    'designation': 'employee_designation_summary', 'designations': 'employee_designation_summary',
+    'job title': 'employee_designation_summary', 'job titles': 'employee_designation_summary',
+    'qualification': 'employee_qualification_summary', 'qualifications': 'employee_qualification_summary',
+    'educational qualification': 'employee_qualification_summary',
+    'educational qualifications': 'employee_qualification_summary',
+}
+GROUP_PATTERN = '|'.join(re.escape(key) for key in sorted(GROUP_REPORTS, key=len, reverse=True))
+
+
+def group_count_plan(text):
+    grouped = re.fullmatch(
+        r'(?:count employees|(?:total )?employee counts?|employees|headcount|(?:total )?number of employees)'
+        r' (?:by|per) (' + GROUP_PATTERN + r')(?: (?:in )?(ascending|descending)(?: order)?)?', text)
+    if grouped:
+        plan = {'report': GROUP_REPORTS[grouped[1]], 'filters': {}}
+        if grouped[2]:
+            plan['order'] = 'asc' if grouped[2] == 'ascending' else 'desc'
+        return plan
+    ranked = re.fullmatch(r'(top|bottom) ([1-9][0-9]{0,2}) (' + GROUP_PATTERN +
+                          r') by (?:employee count|employees|headcount)', text)
+    if ranked:
+        return {'report': GROUP_REPORTS[ranked[3]], 'filters': {},
+                'limit': int(ranked[2]), 'order': 'desc' if ranked[1] == 'top' else 'asc'}
+    extremum = re.fullmatch(r'which (' + GROUP_PATTERN +
+                            r') (?:has|have) (?:the )?(most|fewest) employees', text)
+    if extremum:
+        return {'report': GROUP_REPORTS[extremum[1]], 'filters': {}, 'limit': 1,
+                'order': 'desc' if extremum[2] == 'most' else 'asc'}
+    bangla = re.fullmatch(r'কোন (শাখায়|শাখায়|বিভাগে|পদে) (?:সবচেয়ে|সবচেয়ে) (বেশি|কম) কর্মী(?: আছে)?', text)
+    if bangla:
+        aliases = {'শাখায়': 'branch', 'শাখায়': 'branch', 'বিভাগে': 'department', 'পদে': 'designation'}
+        return {'report': GROUP_REPORTS[aliases[bangla[1]]], 'filters': {}, 'limit': 1,
+                'order': 'desc' if bangla[2] == 'বেশি' else 'asc'}
+
+
 def validate_params(op, params):
     if not isinstance(params, dict) or set(params) != ({'from_date', 'to_date'} if REPORTS[op].dated else set()):
         raise ValueError('Unexpected HR parameters')
@@ -64,6 +104,9 @@ def extended_plan(text):
                if key and not report.dated and any(question_key(q) == key for q in (*report.questions, report.title))]
     if len(matches) == 1:
         return {'report': matches[0], 'filters': {}}
+    grouped = group_count_plan(text)
+    if grouped:
+        return grouped
     match = re.fullmatch(r'(?:count )?employees (?:joining|who joined) between (\S+) and (\S+)', text)
     if not match:
         match = re.fullmatch(r'(\S+) থেকে (\S+) পর্যন্ত কতজন কর্মী যোগদান করেছেন', text)
@@ -124,6 +167,15 @@ def extended_result(plan, data, rows):
     if 'MONTH' in report.labels:
         output.sort(key=lambda row: row['MONTH'])
     title = report.title
+    if 'order' in plan:
+        if op not in GROUP_REPORTS.values() or report.measure != 'TOTAL_EMPLOYEES':
+            raise ValueError('Ranking is not supported for this report')
+        output.sort(key=lambda row: tuple(row[label].casefold() for label in report.labels))
+        output.sort(key=lambda row: row[report.measure], reverse=plan['order'] == 'desc')
+        title += ' · ' + ('descending' if plan['order'] == 'desc' else 'ascending')
+        if 'limit' in plan:
+            title += f" · {min(len(output), plan['limit'])}/{len(output)}"
+            output = output[:plan['limit']]
     if report.dated:
         title += ' · {from_date} – {to_date}'.format(**plan['filters'])
     return title, {'columns': list(report.columns), 'rows': output}
