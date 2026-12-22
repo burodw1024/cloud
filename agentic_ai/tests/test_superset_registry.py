@@ -65,8 +65,8 @@ config_path="/custom/hosts:/etc/containerd/certs.d"
 
     def test_http_host_configuration_is_scoped_to_the_registry(self):
         hosts = tomllib.loads(self.helper['HOSTS'])
-        self.assertEqual(hosts['server'], 'http://192.168.1.224:80')
-        self.assertEqual(list(hosts['host']), ['http://192.168.1.224:80'])
+        self.assertEqual(hosts['server'], 'http://192.168.150.224:80')
+        self.assertEqual(list(hosts['host']), ['http://192.168.150.224:80'])
         self.assertEqual(hosts['host'][hosts['server']]['capabilities'], ['pull', 'resolve'])
 
     def test_existing_disk_path_still_restarts_daemon_before_cri_pull(self):
@@ -95,4 +95,4 @@ config_path="/custom/hosts:/etc/containerd/certs.d"
             self.assertLess(restart, pull)
             self.assertEqual(config.read_text(), original)
             self.assertTrue(list(root.glob('config.toml.backup-*')))
-            self.assertTrue((hosts/'192.168.1.224:80/hosts.toml').is_file())
+            self.assertTrue((hosts/'192.168.150.224:80/hosts.toml').is_file())

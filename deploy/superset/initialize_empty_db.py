@@ -21,7 +21,9 @@ def build_job(deployment, name, script):
     require(not pod.get('initContainers'), 'Unexpected init containers; use the prepared driver image')
     require(len(pod['containers']) == 1 and pod['containers'][0]['name'] == 'superset', 'Unexpected containers')
     container = pod['containers'][0]
-    require(container['image'].startswith('192.168.1.224:80/superset:'), 'Expected the imported local-registry image')
+    # A recovery must still accept the old locally imported image tag during the IP migration.
+    require(container['image'].startswith(('192.168.150.224:80/superset:', '192.168.1.224:80/superset:')),
+            'Expected the imported local-registry image')
     require(any(source.get('secretRef', {}).get('name') == 'superset-external-db-secrets'
                 for source in container.get('envFrom', [])), 'Expected the existing external database Secret')
     container['name'] = 'initialize'

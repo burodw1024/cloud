@@ -40,7 +40,7 @@ keys as part of this timeout change.
 On your on-prem Docker build host, from the reviewed release checkout:
 
 ```bash
-export GATEWAY_IMAGE=192.168.1.224:80/contextforge:v1.0.10-long-timeout-1
+export GATEWAY_IMAGE=192.168.150.224:80/contextforge:v1.0.10-long-timeout-1
 
 docker build --platform linux/amd64 \
   -f deploy/contextforge-timeout/Dockerfile \
@@ -67,7 +67,7 @@ patch, retaining other environment variables, Secret references and init contain
 
 ```bash
 kubectl --context mamun -n buro-agentic patch deployment contextforge \
-  --type=strategic -p '{"spec":{"template":{"spec":{"containers":[{"name":"gateway","image":"192.168.1.224:80/contextforge:v1.0.10-long-timeout-1","imagePullPolicy":"IfNotPresent","env":[{"name":"HTTPX_READ_TIMEOUT","value":"1500"}]}]}}}}'
+  --type=strategic -p '{"spec":{"template":{"spec":{"containers":[{"name":"gateway","image":"192.168.150.224:80/contextforge:v1.0.10-long-timeout-1","imagePullPolicy":"IfNotPresent","env":[{"name":"HTTPX_READ_TIMEOUT","value":"1500"}]}]}}}}'
 
 kubectl --context mamun -n buro-agentic rollout status deployment/contextforge --timeout=300s
 

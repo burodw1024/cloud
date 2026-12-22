@@ -112,12 +112,12 @@ class RegistryServiceTests(SimpleTestCase):
                 (stage / name).write_text(json.dumps({'items': items}))
             self.assertEqual(manifest.discover_registry(stage), '192.168.1.67:30500')
             svc['spec']['ports'][0]['port'] = 80
-            svc['status'] = {'loadBalancer': {'ingress': [{'ip': '192.168.1.224'}]}}
+            svc['status'] = {'loadBalancer': {'ingress': [{'ip': '192.168.150.224'}]}}
             (stage / 'services.json').write_text(json.dumps({'items': [svc]}))
-            self.assertEqual(manifest.discover_registry(stage), '192.168.1.224:80')
+            self.assertEqual(manifest.discover_registry(stage), '192.168.150.224:80')
             svc['spec']['ports'][0].pop('nodePort')
             (stage / 'services.json').write_text(json.dumps({'items': [svc]}))
-            self.assertEqual(manifest.discover_registry(stage), '192.168.1.224:80')
+            self.assertEqual(manifest.discover_registry(stage), '192.168.150.224:80')
             svc.pop('status')
             (stage / 'services.json').write_text(json.dumps({'items': [svc]}))
             with self.assertRaises(SystemExit):

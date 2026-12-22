@@ -31,10 +31,19 @@ printed, staged, or substituted for live Kubernetes Secret references.
 The launcher exports the pulled commit into a fresh build directory and labels
 the linux/amd64 app image with that source commit. It runs the app tests inside
 the actual image, pushes the immutable app and pinned Nginx images to
-192.168.1.224:80, saves/checksums/copies them to dw@192.168.1.99, and imports them
+192.168.150.224:80, saves/checksums/copies them to dw@192.168.1.99, and imports them
 into containerd at /run/containerd/containerd.sock, namespace k8s.io. Interactive
 worker sudo is used without passing a password as an argument. Exact imported
 tags are verified before imagePullPolicy Never is used.
+
+Registry migration: the release pushes to the new MetalLB address
+`192.168.150.224:80`. Verify `/v2/` from the on-prem build server and confirm
+Docker trusts this specific registry (the existing deployment uses HTTP).
+If needed, update the scoped insecure-registry configuration through your
+normal server change procedure before deploying. The launcher imports the
+same new image references on worker-99; it does not restart containerd or
+change node networking. Keep existing old image references available for
+rollback until the migration is verified.
 
 The existing Deployment is cloned to preserve its Secret references, TLS,
 volumes and other runtime configuration. Target: context mamun, namespace rag,

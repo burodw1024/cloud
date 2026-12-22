@@ -80,7 +80,7 @@ bash deploy-agentic-updated.sh
 Set ENV_FILE to the absolute path of the existing protected production.env and
 PUBLIC_CA_FILE to the existing trusted public TLS certificate if needed. Do not
 replace either with generated credentials. See ONPREM.md for prerequisites.
-The launcher builds/tests the reviewed commit, pushes images to 192.168.1.224:80,
+The launcher builds/tests the reviewed commit, pushes images to 192.168.150.224:80,
 copies/imports on dw@192.168.1.99, and deploys context mamun / namespace rag.
 Existing database, data volumes, role permissions, Secrets and TLS are preserved.
 
