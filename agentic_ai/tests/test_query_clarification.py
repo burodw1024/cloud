@@ -191,3 +191,37 @@ class ClarificationTests(TestCase):
                     self.assertNotIn('_choices', result)
             model.side_effect = TimeoutError
             self.assertFalse((await interpret_reply(config, 'Dhaka', {'question': 'stock'}))['tool_executed'])
+
+    async def test_standalone_governed_count_does_not_require_memory_model(self):
+        from agentic_ai.query_clarification import interpret_reply
+        from agentic_ai.hr_intent import requested_plan
+        config = dict(provider='ollama', model='test')
+        with patch.object(gateway, '_model_response') as model:
+            for query, category in (
+                    ('give me female employee count', 'female'),
+                    ('count male employees', 'male'),
+                    ('how many women employees', 'female'),
+                    ('মোট নারী কর্মী কতজন', 'female')):
+                self.assertEqual(requested_plan(query),
+                    dict(metric='employee_count', dimension='gender', category=category))
+                self.assertIsNone(await interpret_reply(config, query,
+                    {'question': 'total employees'}))
+            model.assert_not_awaited()
+        for query in ('female employee count in Dhaka', 'count male employees in 2025'):
+            with self.assertRaises(ValueError):
+                requested_plan(query)
+
+    async def test_memory_failure_offers_exact_new_question_not_retyping(self):
+        from agentic_ai.query_clarification import interpret_reply
+        config = dict(provider='ollama', model='test')
+        with patch.object(gateway, '_model_response', side_effect=TimeoutError):
+            for query in ('female employee count', 'savings balance for branch 005',
+                          'গত মাসের ঋণ আদায়'):
+                result = await interpret_reply(config, query,
+                    {'question': 'Warehouse stock 001', 'prompt': 'Which date?'})
+                self.assertFalse(result['tool_executed'])
+                self.assertTrue(result['_fresh_question'])
+                self.assertEqual(result['_choices'], [(query, '')])
+            result = await interpret_reply(config, '005',
+                {'question': 'Warehouse stock'})
+            self.assertNotIn('_choices', result)
