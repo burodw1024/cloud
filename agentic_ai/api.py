@@ -159,6 +159,10 @@ def agentic_query_api(request):
             or not isinstance(turn, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,64}', turn)
             or not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,64}', token)):
         return _response({'ok': False, 'error': 'Invalid module or question reference.'}, 400)
+    from .capability_guide import guide
+    discovery = guide(request.user, module, query, body.get('guide'))
+    if discovery is not None:
+        return _response(discovery, 200 if discovery['ok'] else 403)
     fingerprint = hashlib.sha256(json.dumps([module, token, turn, query]).encode()).hexdigest()
     cache_key = None
     try:
