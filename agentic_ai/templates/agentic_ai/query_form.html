@@ -237,7 +237,17 @@
         form.elements.message.value = helpButton.dataset.questionHelp;
         form.elements.message.focus();
     }));
+    let guideTarget;
+    form.showGuide = (target, title) => {
+        if (form.elements.message.disabled) return;
+        guideTarget = target;
+        contextId = clarificationId = '';
+        form.elements.message.value = 'Help me with ' + title + '.';
+        form.requestSubmit();
+        guideTarget = undefined;
+    };
     form.addEventListener('submit', async function(event) {
+        const guide = guideTarget;
         event.preventDefault();
         const button = form.querySelector('[type=submit]');
         if (button.disabled) return;
@@ -267,7 +277,7 @@
                 method: 'POST', credentials: 'same-origin',
                 headers: {'Content-Type':'application/json', 'X-CSRFToken':form.querySelector('[name=csrfmiddlewaretoken]').value,
                     'Idempotency-Key':globalThis.crypto?.randomUUID?.() || String(Date.now())+'-'+Math.random().toString(36).slice(2)},
-                body: JSON.stringify({message:question, module:form.dataset.module, clarification_id:clarificationId, context_id:contextId})
+                body: JSON.stringify({guide, message:question, module:form.dataset.module, clarification_id:clarificationId, context_id:contextId})
             });
             if (!(response.headers.get('content-type') || '').includes('application/json')) {
                 throw new Error(response.status === 504
@@ -332,6 +342,25 @@
                 ? [report.columns.join('\t'), ...report.rows.map(row => report.columns.map(column => row[column]).join('\t'))].join('\n')
                 : typeof answer === 'string' ? answer : JSON.stringify(answer,null,2);
             result.textContent = locations ? answer : copyText;
+            if (body.kind === 'capability_guide') {
+                form.elements.message.value = '';
+                form.elements.message.placeholder = 'Choose an example or type your own question';
+                if (body.questions.length) {
+                    result.textContent = copyText.split('\n\n')[0];
+                    loanSuggestions.hidden = false;
+                    body.questions.forEach((text, index) => {
+                        const pick = document.createElement('button');
+                        pick.type = 'button';
+                        pick.className = 'copy-button';
+                        pick.textContent = (index + 1) + '. ' + text;
+                        pick.onclick = () => {
+                            form.elements.message.value = text;
+                            form.elements.message.focus();
+                        };
+                        loanSuggestions.append(pick);
+                    });
+                }
+            }
             if (body.ok && ['loan_question_help', 'business_question_help'].includes(body.kind) && window.BuroLoanQuestionHelp) {
                 window.BuroLoanQuestionHelp.render(loanSuggestions, body.question_groups, form.elements.message);
                 // Keep the introduction visible; the numbered examples are clickable below.
@@ -404,5 +433,10 @@
             button.textContent='Ask assistant →'; panel.setAttribute('aria-busy','false');
         }
     });
+    {% if selected_module and not draft_question %}
+    if (!form.elements.message.value.trim()) {
+        form.showGuide('@module', '{{ selected_module.name|escapejs }}');
+    }
+    {% endif %}
 })();
 </script>

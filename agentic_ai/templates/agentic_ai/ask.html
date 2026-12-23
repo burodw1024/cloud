@@ -240,8 +240,8 @@ function render(){
   const note=document.createElement('span');note.textContent=tool.requires_approval?'Approval required':'Registered capability';
   const button=document.createElement(tool.service_url?'a':'button');button.className='capability-start';
   if(tool.service_url){button.href=tool.service_url;button.textContent='Use service →';button.setAttribute('aria-label','Use '+tool.title+' service');}
-  else{button.type='button';button.textContent='Start a question →';button.setAttribute('aria-label','Start a question about '+tool.title);
-  button.addEventListener('click',()=>{const field=document.getElementById('agent-message');if(field.disabled)return;field.value=tool.example||'Help me with '+tool.title+'.';field.focus();field.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});});}
+  else{button.type='button';button.textContent='See questions →';button.setAttribute('aria-label','See questions for '+tool.title);
+  button.addEventListener('click',()=>{const field=document.getElementById('agent-message');if(field.disabled)return;field.form.showGuide(tool.name, tool.title);field.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});});}
   footer.append(note,button);card.append(header,title,description,footer);grid.append(card);
  });
  empty.hidden=filtered.length>0;
