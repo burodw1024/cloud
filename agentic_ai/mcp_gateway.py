@@ -631,6 +631,10 @@ async def _run(config, user, query, allowed_names):
             try:
                 arguments = compile_plan(policy, config['_datasets'][name], semantic_plan, query)
                 if 'report' in semantic_plan:
+                    from .hr_reports import CATALOG
+                    spec = CATALOG.get(arguments['operation'])
+                    if spec and spec.sensitive and config.get('scheduled'):
+                        raise GatewayError('interactive_hr_only', 'Run employee lookups interactively.', 403)
                     properties = original_tools[name].inputSchema.get('properties', {})
                     if arguments['operation'] not in properties.get('operation', {}).get('enum', []):
                         raise GatewayError('hr_operation_unavailable', 'The HR server has not published this report.', 503)

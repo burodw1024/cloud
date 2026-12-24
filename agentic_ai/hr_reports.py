@@ -2,7 +2,10 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+import os
 import re
+
+from .hr_catalog import load_catalog
 import unicodedata
 
 
@@ -47,6 +50,10 @@ REPORTS = {
 
 
 
+CATALOG = load_catalog(os.environ.get('HR_REPORT_CATALOG'), REPORTS)
+REPORTS.update(CATALOG)
+
+
 # Only dimensions with reviewed, authorized aggregate count operations.
 GROUP_REPORTS = {
     'branch': 'employee_branch_summary', 'branches': 'employee_branch_summary',
@@ -87,6 +94,8 @@ def group_count_plan(text):
 
 
 def validate_params(op, params):
+    if op in CATALOG:
+        return CATALOG[op].validate(params)
     if not isinstance(params, dict) or set(params) != ({'from_date', 'to_date'} if REPORTS[op].dated else set()):
         raise ValueError('Unexpected HR parameters')
     if params:
@@ -101,7 +110,7 @@ def extended_plan(text):
     from .report_match import question_key
     key = question_key(text)
     matches = [op for op, report in REPORTS.items()
-               if key and not report.dated and any(question_key(q) == key for q in (*report.questions, report.title))]
+               if op not in CATALOG and key and not report.dated and any(question_key(q) == key for q in (*report.questions, report.title))]
     if len(matches) == 1:
         return {'report': matches[0], 'filters': {}}
     grouped = group_count_plan(text)
@@ -125,7 +134,7 @@ def compile_extended(policy, entry, plan):
         raise ValueError('Inactive report')
     dataset = entry[op]
     if (dataset.response_path != 'data.result.rows' or dataset.semanticmetric_set.all()
-            or {p.key: p.source for p in dataset.semanticparameter_set.all()} != dict.fromkeys(filters, 'date')
+            or {p.key: p.source for p in dataset.semanticparameter_set.all()} != dict.fromkeys(filters, 'filter' if op in CATALOG else 'date')
             or {c.key: c.kind for c in dataset.semanticcolumn_set.all()} != REPORTS[op].columns):
         raise ValueError('Report schema mismatch')
     return {'operation': op, 'params': filters}
@@ -138,6 +147,8 @@ def extended_result(plan, data, rows):
             or data['data']['result'].get('truncated') is not False
             or (not report.labels and len(rows) != 1)):
         raise ValueError('Incomplete or mismatched report')
+    if op in CATALOG:
+        return report.result(rows)
     seen, output = set(), []
     for row in rows:
         if not isinstance(row, dict) or row.keys() != report.columns.keys():
@@ -179,3 +190,4 @@ def extended_result(plan, data, rows):
     if report.dated:
         title += ' · {from_date} – {to_date}'.format(**plan['filters'])
     return title, {'columns': list(report.columns), 'rows': output}
+

@@ -1,0 +1,174 @@
+[
+  [
+    "employee_total",
+    "How many employees are there?"
+  ],
+  [
+    "employee_by_id",
+    "Show employee ID 1001"
+  ],
+  [
+    "employee_by_code",
+    "Show employee code EMP001"
+  ],
+  [
+    "employee_search_by_name",
+    "Find all employees whose names contain Rahman."
+  ],
+  [
+    "employee_status_summary",
+    "Employee count by employment status"
+  ],
+  [
+    "employee_gender_summary",
+    "Employee count by gender"
+  ],
+  [
+    "employee_designation_summary",
+    "Employee count by designation"
+  ],
+  [
+    "employee_workspace_summary",
+    "Employee count by workspace"
+  ],
+  [
+    "employee_branch_summary",
+    "Employee count by branch"
+  ],
+  [
+    "employee_by_branch",
+    "List employees at site 101"
+  ],
+  [
+    "employee_by_designation",
+    "List employees with designation Manager"
+  ],
+  [
+    "employee_status_summary",
+    "Employee count by employment status for Regular"
+  ],
+  [
+    "employee_gender_summary",
+    "How many female employees are there?"
+  ],
+  [
+    "employee_count_by_branch",
+    "Count employees at site 101"
+  ],
+  [
+    "employee_count_by_designation",
+    "Count employees with designation Manager"
+  ],
+  [
+    "employee_branch_gender_summary",
+    "Employee count by branch and gender"
+  ],
+  [
+    "employee_designation_gender_summary",
+    "Employee count by designation and gender"
+  ],
+  [
+    "employee_branch_status_summary",
+    "Employee count by branch and employment status"
+  ],
+  [
+    "employee_filtered_count",
+    "Count Regular Managers at site 101"
+  ],
+  [
+    "employee_branch_summary",
+    "Top 10 branches by employee count"
+  ],
+  [
+    "employee_designation_summary",
+    "Top 5 designations by employee count"
+  ],
+  [
+    "employee_type_list",
+    "List employee types"
+  ],
+  [
+    "employee_profile_count",
+    "How many employees have profiles?"
+  ],
+  [
+    "employee_missing_profile",
+    "How many employees have no profile?"
+  ],
+  [
+    "employee_event_summary",
+    "Count events and employees with events"
+  ],
+  [
+    "employee_event_count",
+    "Count events for employee ID 1001"
+  ],
+  [
+    "employee_education_summary",
+    "Count education records and employees with education"
+  ],
+  [
+    "employee_education_count",
+    "Count education records for employee ID 1001"
+  ],
+  [
+    "employee_missing_education",
+    "Count employees without education records"
+  ],
+  [
+    "branch_total",
+    "How many branches are there?"
+  ],
+  [
+    "branch_hierarchy",
+    "List the division, zone, area and branch hierarchy"
+  ],
+  [
+    "employee_division_summary",
+    "Employee count by division"
+  ],
+  [
+    "employee_zone_summary",
+    "Employee count by zone"
+  ],
+  [
+    "employee_area_summary",
+    "Employee count by area"
+  ],
+  [
+    "employee_full_details",
+    "Show full profile and education and event counts for EMP001"
+  ],
+  [
+    "hr_dashboard",
+    "Show the HR dashboard totals"
+  ],
+  [
+    "employee_department_summary",
+    "Employee count by department"
+  ],
+  [
+    "employee_qualification_summary",
+    "Count employees by qualification"
+  ],
+  [
+    "employee_active_female_branch",
+    "Regular female employees by branch"
+  ],
+  [
+    "employee_monthly_joinings",
+    "Monthly joining trends"
+  ],
+  [
+    "employee_joining_count",
+    "Employees joining between 2025-01-01 and 2025-12-31"
+  ],
+  [
+    "employee_average_salary",
+    "Average salary"
+  ],
+  [
+    "employee_turnover_rate",
+    "Employee turnover rate"
+  ]
+]
