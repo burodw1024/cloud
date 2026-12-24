@@ -21,8 +21,15 @@ _GROUPS = {unicodedata.normalize('NFC', key): value for key, value in _GROUPS.it
 
 def requested_plan(question):
     """Refuse unaccounted words. A plan schema alone cannot detect omitted filters."""
+    from .hr_catalog import match
+    from .hr_reports import CATALOG
+    custom = match(question, CATALOG)
+    if custom:
+        return custom
     text = ' '.join(unicodedata.normalize('NFC', question).casefold().split()).rstrip('?.।!').strip()
     text = re.sub(r'^(?:please )?(?:show (?:me )?|give me |list )?(?:the )?', '', text)
+    if CATALOG:
+        text = _catalog_alias(text)
     # Normalize only unambiguous workforce nouns. Other words (including
     # negations, dates and qualifiers) must be consumed by the full grammar.
     text = re.sub(r'\b(?:staff members|staff|workers|personnel)\b', 'employees', text)
@@ -83,3 +90,25 @@ def requested_plan(question):
     if grouped[3]:
         plan['category'] = grouped[3]
     return dict(plan, dimension=_GROUPS[grouped[1]])
+
+
+def _catalog_alias(text):
+    """Only equivalent full utterances may use an existing aggregate plan."""
+    aliases = {
+        'how many employees are there in the organization': 'total employee count',
+        'how many employees are there in each employment status': 'employee count by employment status',
+        'how many employees are there in each designation': 'employee count by designation',
+        'how many employees work in each branch': 'employee count by branch',
+        'how many employees have regular employment status': 'employee count by employment status for regular',
+        'how many employees are there in each department': 'employee count by department',
+        'employee count by educational qualification': 'count employees by qualification',
+        'how many regular female employees work in each branch': 'regular female employees by branch',
+        'number of employees who joined each month': 'monthly joining trends',
+    }
+    ranking = re.fullmatch(r'which ([1-9][0-9]{0,2}) branches have the highest number of employees', text)
+    if ranking:
+        return f'top {ranking[1]} branches by employee count'
+    ranking = re.fullmatch(r'what are the top ([1-9][0-9]{0,2}) designations by employee count', text)
+    if ranking:
+        return f'top {ranking[1]} designations by employee count'
+    return aliases.get(text, text)

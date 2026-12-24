@@ -1,0 +1,502 @@
+{
+  "employee_by_id": {
+    "title": "employee by id",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "EMPLOYEEID": "dimension",
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "GENDER": "dimension",
+      "BRANCH": "dimension",
+      "SITECODE": "dimension",
+      "EMPSTATUS": "dimension",
+      "EMP_WORKSPACE": "dimension"
+    },
+    "inputs": {
+      "employeeid": [
+        "EMPLOYEEID",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Show employee ID {employeeid}",
+      "Show me the details of employee ID {employeeid}",
+      "Employee ID {employeeid}"
+    ]
+  },
+  "employee_by_code": {
+    "title": "employee by code",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "EMPLOYEEID": "dimension",
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "GENDER": "dimension",
+      "BRANCH": "dimension",
+      "SITECODE": "dimension",
+      "EMPSTATUS": "dimension",
+      "EMP_WORKSPACE": "dimension"
+    },
+    "inputs": {
+      "employeecode": [
+        "EMPLOYEECODE",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Show employee code {employeecode}",
+      "Show me the employee details for code {employeecode}",
+      "Employee code {employeecode}"
+    ]
+  },
+  "employee_search_by_name": {
+    "title": "employee search by name",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "EMPLOYEEID": "dimension",
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "BRANCH": "dimension",
+      "EMPSTATUS": "dimension"
+    },
+    "inputs": {
+      "name": [
+        "EMPLOYEENAME",
+        "name"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Find all employees whose names contain {name}.",
+      "Find employees whose names contain {name}",
+      "Search employees by name {name}",
+      "Employees named like {name}",
+      "{name} নামের কর্মী খুঁজুন"
+    ]
+  },
+  "employee_workspace_summary": {
+    "title": "employee workspace summary",
+    "view": "HR_RPT_WORKSPACE",
+    "columns": {
+      "EMP_WORKSPACE": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by workspace",
+      "Show me the employee count by workspace"
+    ]
+  },
+  "employee_by_branch": {
+    "title": "employee by branch",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "BRANCH": "dimension",
+      "SITECODE": "dimension",
+      "EMPSTATUS": "dimension"
+    },
+    "inputs": {
+      "sitecode": [
+        "SITECODE",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "List employees at site {sitecode}",
+      "List all employees working at branch site code {sitecode}"
+    ]
+  },
+  "employee_by_designation": {
+    "title": "employee by designation",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "BRANCH": "dimension",
+      "SITECODE": "dimension",
+      "EMPSTATUS": "dimension"
+    },
+    "inputs": {
+      "designation": [
+        "DESIGNATIONNAME",
+        "label"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "List employees with designation {designation}",
+      "Show me all employees who are {designation}s"
+    ]
+  },
+  "employee_count_by_branch": {
+    "title": "employee count by branch",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {
+      "sitecode": [
+        "SITECODE",
+        "code"
+      ]
+    },
+    "sensitive": false,
+    "questions": [
+      "Count employees at site {sitecode}",
+      "How many employees work at branch site code {sitecode}"
+    ]
+  },
+  "employee_count_by_designation": {
+    "title": "employee count by designation",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {
+      "designation": [
+        "DESIGNATIONNAME",
+        "label"
+      ]
+    },
+    "sensitive": false,
+    "questions": [
+      "Count employees with designation {designation}",
+      "How many employees have the designation {designation}"
+    ]
+  },
+  "employee_branch_gender_summary": {
+    "title": "employee branch gender summary",
+    "view": "HR_RPT_BRANCH_GENDER",
+    "columns": {
+      "SITECODE": "dimension",
+      "BRANCH": "dimension",
+      "GENDER": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by branch and gender",
+      "Show me the gender-wise employee count for each branch"
+    ]
+  },
+  "employee_designation_gender_summary": {
+    "title": "employee designation gender summary",
+    "view": "HR_RPT_JOB_GENDER",
+    "columns": {
+      "DESIGNATIONNAME": "dimension",
+      "GENDER": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by designation and gender",
+      "How many employees of each gender are there in each designation"
+    ]
+  },
+  "employee_branch_status_summary": {
+    "title": "employee branch status summary",
+    "view": "HR_RPT_BRANCH_STATUS",
+    "columns": {
+      "SITECODE": "dimension",
+      "BRANCH": "dimension",
+      "EMPSTATUS": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by branch and employment status",
+      "Show me the employment status breakdown for each branch"
+    ]
+  },
+  "employee_filtered_count": {
+    "title": "employee filtered count",
+    "view": "HR_RPT_EMPLOYEE",
+    "columns": {
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {
+      "sitecode": [
+        "SITECODE",
+        "code"
+      ],
+      "designation": [
+        "DESIGNATIONNAME",
+        "label"
+      ],
+      "status": [
+        "EMPSTATUS",
+        "label"
+      ]
+    },
+    "sensitive": false,
+    "questions": [
+      "Count {status} {designation}s at site {sitecode}",
+      "How many {status} employees with the designation {designation} work at site code {sitecode}"
+    ]
+  },
+  "employee_type_list": {
+    "title": "employee type list",
+    "view": "HR_RPT_TYPES",
+    "columns": {
+      "EMPLOYEETYPEID": "dimension",
+      "EMPLOYEETYPE": "dimension",
+      "TYPEDETAILS": "dimension",
+      "SERVICEYEAREXCLUDED": "dimension"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "List employee types",
+      "What employee types are available in the organization"
+    ]
+  },
+  "employee_profile_count": {
+    "title": "employee profile count",
+    "view": "HR_RPT_PROFILES",
+    "columns": {
+      "TOTAL_PROFILES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "How many employees have profiles?",
+      "How many employees have profile records"
+    ]
+  },
+  "employee_missing_profile": {
+    "title": "employee missing profile",
+    "view": "HR_RPT_NO_PROFILE",
+    "columns": {
+      "MISSING_PROFILES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "How many employees have no profile?",
+      "How many employees are missing their profile records"
+    ]
+  },
+  "employee_event_summary": {
+    "title": "employee event summary",
+    "view": "HR_RPT_EVENTS",
+    "columns": {
+      "TOTAL_EVENTS": "count",
+      "EMPLOYEES_WITH_EVENTS": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Count events and employees with events",
+      "How many employee events are recorded, and how many employees have events"
+    ]
+  },
+  "employee_event_count": {
+    "title": "employee event count",
+    "view": "HR_RPT_EVENT_ROWS",
+    "columns": {
+      "EVENT_COUNT": "count"
+    },
+    "inputs": {
+      "employeeid": [
+        "EMPLOYEEID",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Count events for employee ID {employeeid}",
+      "How many events are recorded for employee ID {employeeid}"
+    ]
+  },
+  "employee_education_summary": {
+    "title": "employee education summary",
+    "view": "HR_RPT_EDUCATION",
+    "columns": {
+      "TOTAL_EDUCATION_RECORDS": "count",
+      "EMPLOYEES_WITH_EDUCATION": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Count education records and employees with education",
+      "How many education records are available, and how many employees have education records"
+    ]
+  },
+  "employee_education_count": {
+    "title": "employee education count",
+    "view": "HR_RPT_EDUCATION_ROWS",
+    "columns": {
+      "EDUCATION_COUNT": "count"
+    },
+    "inputs": {
+      "employeeid": [
+        "EMPLOYEEID",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Count education records for employee ID {employeeid}",
+      "How many education records does employee ID {employeeid} have"
+    ]
+  },
+  "employee_missing_education": {
+    "title": "employee missing education",
+    "view": "HR_RPT_NO_EDUCATION",
+    "columns": {
+      "MISSING_EDUCATION": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Count employees without education records",
+      "How many employees have no education records"
+    ]
+  },
+  "branch_total": {
+    "title": "branch total",
+    "view": "HR_RPT_BRANCH_TOTAL",
+    "columns": {
+      "TOTAL_BRANCHES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "How many branches are there?",
+      "How many branches does the organization have"
+    ]
+  },
+  "branch_hierarchy": {
+    "title": "branch hierarchy",
+    "view": "HR_RPT_HIERARCHY",
+    "columns": {
+      "DIVISIONCODE": "dimension",
+      "DIVISIONNAME": "dimension",
+      "ZONECODE": "dimension",
+      "ZONENAME": "dimension",
+      "AREACODE": "dimension",
+      "AREANAME": "dimension",
+      "BRANCHCODE": "dimension",
+      "BRANCHNAME": "dimension"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "List the division, zone, area and branch hierarchy",
+      "Show me the complete division, zone, area and branch hierarchy"
+    ]
+  },
+  "employee_division_summary": {
+    "title": "employee division summary",
+    "view": "HR_RPT_DIVISION",
+    "columns": {
+      "DIVISIONCODE": "dimension",
+      "DIVISIONNAME": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by division",
+      "How many employees work in each division"
+    ]
+  },
+  "employee_zone_summary": {
+    "title": "employee zone summary",
+    "view": "HR_RPT_ZONE",
+    "columns": {
+      "DIVISIONNAME": "dimension",
+      "ZONECODE": "dimension",
+      "ZONENAME": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by zone",
+      "Show me the employee count for each zone"
+    ]
+  },
+  "employee_area_summary": {
+    "title": "employee area summary",
+    "view": "HR_RPT_AREA",
+    "columns": {
+      "AREACODE": "dimension",
+      "AREANAME": "dimension",
+      "TOTAL_EMPLOYEES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Employee count by area",
+      "How many employees are there in each area"
+    ]
+  },
+  "employee_full_details": {
+    "title": "employee full details",
+    "view": "HR_RPT_FULL_DETAIL",
+    "columns": {
+      "EMPLOYEEID": "dimension",
+      "EMPLOYEECODE": "dimension",
+      "EMPLOYEENAME": "dimension",
+      "DESIGNATIONNAME": "dimension",
+      "BRANCH": "dimension",
+      "SITECODE": "dimension",
+      "EMPSTATUS": "dimension",
+      "EMP_WORKSPACE": "dimension",
+      "BRANCHNAME": "dimension",
+      "AREANAME": "dimension",
+      "ZONENAME": "dimension",
+      "DIVISIONNAME": "dimension",
+      "PROFILE_AVAILABLE": "dimension",
+      "EVENT_COUNT": "count",
+      "EDUCATION_COUNT": "count"
+    },
+    "inputs": {
+      "employeecode": [
+        "EMPLOYEECODE",
+        "code"
+      ]
+    },
+    "sensitive": true,
+    "questions": [
+      "Show full profile and education and event counts for {employeecode}",
+      "Show me the complete details of employee code {employeecode}, including branch hierarchy, profile availability, events and education counts"
+    ]
+  },
+  "hr_dashboard": {
+    "title": "hr dashboard",
+    "view": "HR_RPT_DASHBOARD",
+    "columns": {
+      "TOTAL_EMPLOYEES": "count",
+      "TOTAL_EMPLOYEE_DETAILS": "count",
+      "TOTAL_PROFILES": "count",
+      "TOTAL_SITES": "count",
+      "TOTAL_DESIGNATIONS": "count",
+      "TOTAL_EVENTS": "count",
+      "EMPLOYEES_WITH_EDUCATION": "count",
+      "TOTAL_EMPLOYEE_TYPES": "count",
+      "TOTAL_BRANCHES": "count"
+    },
+    "inputs": {},
+    "sensitive": false,
+    "questions": [
+      "Show the HR dashboard totals",
+      "Show me the complete HR dashboard with all available summary statistics"
+    ]
+  }
+}
