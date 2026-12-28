@@ -5,6 +5,7 @@ from .whatsapp import whatsapp_api
 from .setup_views import query_page, setup_page
 from .module_admin import module_manager
 from .access_admin import access_manager, directory_manager
+from .policy_board import policy_board
 from .performance_dashboard import performance_dashboard
 from .dashboard_studio import studio, dashboard_api
 from .reporting_admin import reporting_settings
@@ -18,6 +19,7 @@ from .services import services_page, check_whatsapp
 app_name = "agentic_ai"
 
 urlpatterns = [
+    path("data-access/board/", policy_board, name="policy_board"),
     path('services/', services_page, name='services'),
     path('api/services/whatsapp/check/', check_whatsapp, name='whatsapp_service_check'),
     path("api/summary/", summary_api, name="summary_api"),

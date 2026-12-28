@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Access dashboard · BURO Bangladesh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:#143236;font:15px/1.55 system-ui}main{width:min(1220px,94%);margin:auto;padding:30px 0}header,form,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+section{background:white;border:1px solid #d6e2df;border-radius:14px;padding:22px;margin:20px 0;overflow:auto}
+h1,h2,p{margin:5px 0 12px}h1{font-size:32px;letter-spacing:-1px}h2{font-size:20px}
+small{display:block;color:#506b70}strong,a{color:#006b59}button,input{padding:10px;border:1px solid #bfd0cd;border-radius:7px;font:inherit;max-width:100%}button{background:#006b59;color:white;cursor:pointer}label{flex:1;min-width:220px}label input{display:block;width:100%}
+table{border-collapse:collapse;width:100%;text-align:left;margin:14px 0}th,td{padding:12px;border-bottom:1px solid #dee7e5;vertical-align:top}th{background:#edf5f3;font-size:13px}summary{cursor:pointer;font-weight:600}.no{color:#983922}.yes{color:#006b59}code{background:#edf5f3;padding:3px}details{margin:5px 0}pre{white-space:pre-wrap}
+</style><main>
+<header><div><strong>BURO BANGLADESH &nbsp; / &nbsp; ADMINISTRATION</strong><h1>Access dashboard</h1></div>
+<a href="{% url 'agentic_ai:data_access' %}">User access & audit history →</a></header>
+{% if error %}<section role="alert" class="no">{{ error }} No changes applied.</section>{% endif %}
+{% if preview %}<section><h2>Review {{ preview|length }} replacements</h2><p>{{ reason }}</p>
+<p>Explicit selections replace group-derived tool access and all previous branch and zone assignments. Existing Django groups stay unchanged. The earliest existing expiry applies to both policies.</p>
+<table><tr><th>Person</th><th>Current</th><th>Proposed tools</th><th>Proposed branches</th></tr>
+{% for r in preview %}<tr><td>{{ r.person.username }}<small>{{ r.person.division }} / {{ r.person.department }} / {{ r.person.designation }}</small></td>
+<td>{{ r.current|join:", "|default:"No tools" }}<small>{{ r.before.mode }} {{ r.before.branches|join:", " }} {{ r.before.zones|join:", " }}</small><details><summary>Full policy</summary>{{ r.before }}</details></td>
+<td>{{ r.after.tools|join:", "|default:"No tools" }}<small>{{ r.after.expires|default:"No expiry" }}</small></td><td>{{ r.after.branches|join:", "|default:"No User Access branches" }}</td></tr>{% endfor %}</table>
+<form method="post">{% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}"><a href="{{ request.path }}">Cancel</a><button>Apply {{ preview|length }} replacements</button></form></section>{% endif %}
+{% if root %}<section><details {% if error %}open{% endif %}><summary>Import department policies from local CSV files</summary>
+<p>Use exact names and UTF-8. Up to 100 active non-staff users per batch. Include every roster field. Leave a rule selector blank to match any value. Each person must match one rule. Omitted users stay unchanged.</p>
+<pre>username,division,department,designation
+sample01,Finance,Accounts,Officer
+
+username,division,department,designation,tools,branches
+,Finance,Accounts,Officer,NONE,NONE</pre>
+<p>Separate tool names and branch codes with | and preserve leading zeros. Use NONE to clear a selection. Branch restrictions require UI tools. Other tools may return data under independent policies even with NONE for branches.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<label>Staff roster<input type="file" name="people" accept=".csv" required></label>
+<label>Rules<input type="file" name="rules" accept=".csv" required></label>
+<label>Approval reference<input name="reason" minlength="8" maxlength="500" required></label><button>Preview changes</button></form></details></section>{% endif %}
+<section id="directory"><header><h2>People · {{ page.paginator.count }}</h2><form method="get"><input type="search" name="q" value="{{ q }}" placeholder="Name, username or group"><button>Search</button></form></header>
+<p>Expand a module to see allowed and denied tools. Eligibility covers active MCP query tools. Report policies, server permissions and data scope still apply.</p>
+<table><tr><th>Account</th><th>Roles & source</th><th>Module eligibility</th><th>Loan policy</th><th></th></tr>
+{% for r in rows %}<tr><td><b>{{ r.account.username }}</b><small>{{ r.account.get_full_name }}</small>{% if r.roster %}<small>Last import · {{ r.roster.division }} / {{ r.roster.department }} / {{ r.roster.designation }}</small>{% endif %}{% if not r.account.is_active %}Disabled{% elif r.account.is_superuser %}Root{% elif r.account.is_staff %}Staff{% endif %}</td>
+<td>{{ r.account.groups.all|join:", "|default:"No groups" }}<small>{{ r.direct.mode }} {{ r.direct.expires_at }}</small></td>
+<td>{% if not r.count %}<b class="no">No tool access</b>{% endif %}
+{% for module,entries in r.modules.items %}<details><summary>{{ module }} · {{ entries|length }} tools</summary>
+{% for name,ok in entries %}{% if ok %}<div class="yes">Allowed · {{ name }}</div>{% else %}<div class="no">Denied · {{ name }}</div>{% endif %}{% endfor %}</details>{% endfor %}</td>
+<td>{% if r.expired %}Expired · {% endif %}{{ r.scope.mode }}<small>Branches {{ r.scope.branches|join:", "|default:"—" }}<br>Zones {{ r.scope.zones|join:", "|default:"—" }}<br>{{ r.scope.expires_at }}</small></td>
+<td><a href="{% url 'agentic_ai:data_access' %}?user={{ r.account.pk }}">Review</a></td></tr>{% empty %}<tr><td colspan="5">No matching users</td></tr>{% endfor %}</table>
+<nav>{% if page.has_previous %}<a href="?q={{ q|urlencode }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}Page {{ page.number }} of {{ page.paginator.num_pages }}{% if page.has_next %}<a href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav></section>
+<section><details><summary>Tool directory · {{ tools|length }}</summary><table><tr><th>Module</th><th>Exact tool name</th><th>Scope mode</th><th>Configured roles</th></tr>{% for n,t in tools.items %}<tr><td>{{ t.module|default:"General" }}</td><td>{{ n }}</td><td>{{ t.loan_access_mode }}</td><td>{{ t.allowed_roles|join:", " }}</td></tr>{% endfor %}</table></details></section>
+</main></html>
