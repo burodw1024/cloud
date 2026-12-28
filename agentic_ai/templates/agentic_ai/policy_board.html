@@ -6,6 +6,13 @@ section{background:white;border:1px solid #d6e2df;border-radius:14px;padding:22p
 h1,h2,p{margin:5px 0 12px}h1{font-size:32px;letter-spacing:-1px}h2{font-size:20px}
 small{display:block;color:#506b70}strong,a{color:#006b59}button,input{padding:10px;border:1px solid #bfd0cd;border-radius:7px;font:inherit;max-width:100%}button{background:#006b59;color:white;cursor:pointer}label{flex:1;min-width:220px}label input{display:block;width:100%}
 table{border-collapse:collapse;width:100%;text-align:left;margin:14px 0}th,td{padding:12px;border-bottom:1px solid #dee7e5;vertical-align:top}th{background:#edf5f3;font-size:13px}summary{cursor:pointer;font-weight:600}.no{color:#983922}.yes{color:#006b59}code{background:#edf5f3;padding:3px}details{margin:5px 0}pre{white-space:pre-wrap}
+#builder select,#builder details{border:1px solid #bdcfcb;border-radius:8px;padding:10px;background:white;color:#173b39;font:inherit;max-width:100%}
+.steps{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px}
+.steps fieldset{border:1px solid #cee1dc;min-width:0;border-radius:12px;background:#f5faf8;padding:16px}
+.steps legend{font-weight:700;color:#006b59}.steps label{display:block;margin:7px 0;min-width:0}
+.steps input:not([type=checkbox]),.steps select{width:100%;margin:5px 0}.steps input[type=checkbox]{display:inline;width:auto}
+.steps [hidden]{display:none}.choices{max-height:250px;overflow:auto}.steps summary,.choices label{overflow-wrap:anywhere}
+#builder .secondary{background:white;color:#006b59;border-color:#006b59}#policyForm>small{width:100%}
 </style><main>
 <header><div><strong>BURO BANGLADESH &nbsp; / &nbsp; ADMINISTRATION</strong><h1>Access dashboard</h1></div>
 <a href="{% url 'agentic_ai:data_access' %}">User access & audit history →</a></header>
@@ -13,11 +20,11 @@ table{border-collapse:collapse;width:100%;text-align:left;margin:14px 0}th,td{pa
 {% if preview %}<section><h2>Review {{ preview|length }} replacements</h2><p>{{ reason }}</p>
 <p>Explicit selections replace group-derived tool access and all previous branch and zone assignments. Existing Django groups stay unchanged. The earliest existing expiry applies to both policies.</p>
 <table><tr><th>Person</th><th>Current</th><th>Proposed tools</th><th>Proposed branches</th></tr>
-{% for r in preview %}<tr><td>{{ r.person.username }}<small>{{ r.person.division }} / {{ r.person.department }} / {{ r.person.designation }}</small></td>
+{% for r in preview %}<tr><td>{{ r.person.username }}<small>{% if r.person.audience %}{{ r.person.audience }}{% else %}{{ r.person.division }} / {{ r.person.department }} / {{ r.person.designation }}{% endif %}</small></td>
 <td>{{ r.current|join:", "|default:"No tools" }}<small>{{ r.before.mode }} {{ r.before.branches|join:", " }} {{ r.before.zones|join:", " }}</small><details><summary>Full policy</summary>{{ r.before }}</details></td>
 <td>{{ r.after.tools|join:", "|default:"No tools" }}<small>{{ r.after.expires|default:"No expiry" }}</small></td><td>{{ r.after.branches|join:", "|default:"No User Access branches" }}</td></tr>{% endfor %}</table>
 <form method="post">{% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}"><a href="{{ request.path }}">Cancel</a><button>Apply {{ preview|length }} replacements</button></form></section>{% endif %}
-{% if root %}<section><details {% if error %}open{% endif %}><summary>Import department policies from local CSV files</summary>
+{% if root %}{% if not preview %}{% include "agentic_ai/policy_builder.html" %}{% endif %}<section><details {% if error %}open{% endif %}><summary>Import department policies from local CSV files</summary>
 <p>Use exact names and UTF-8. Up to 100 active non-staff users per batch. Include every roster field. Leave a rule selector blank to match any value. Each person must match one rule. Omitted users stay unchanged.</p>
 <pre>username,division,department,designation
 sample01,Finance,Accounts,Officer

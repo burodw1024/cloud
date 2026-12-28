@@ -1,0 +1,36 @@
+{% load static %}
+<section id="builder">
+<header><div><strong>ACCESS POLICIES</strong><h2>Build a policy</h2></div>
+{% if presets %}<form method="get"><select name="reuse" aria-label="Saved template" required><option value="">Recent templates</option>
+{% for e in presets %}<option value="{{ e.pk }}">{{ e.reason }} · {{ e.created_at|date:"d M Y H:i" }}</option>{% endfor %}</select><button>Load</button></form>{% endif %}</header>
+<p>Choose current members, then review exactly who will change. Reapply after transfers or new hires. Membership and branch assignments do not update automatically.</p>
+<form method="post" id="policyForm">{% csrf_token %}
+<div class="steps">
+<fieldset><legend>1 &nbsp; Audience</legend>
+<label>Policy type<select name="target" required>
+<option value="user">Individual user</option>
+<option value="group" {% if preset.target == 'group' %}selected{% endif %}>Django group</option>
+<option value="roster" {% if preset.target == 'roster' %}selected{% endif %}>Organization attributes</option>
+<option value="default" {% if preset.target == 'default' %}selected{% endif %}>Default for unassigned users</option></select></label>
+<label data-for="user">Account<select name="user" data-search><option value="">Choose a person</option>{% for u in people %}<option value="{{ u.pk }}" {% if preset.target == 'user' and preset.pk == u.pk %}selected{% endif %}>{{ u.username }} · {{ u.get_full_name }}</option>{% endfor %}</select></label>
+<label data-for="group">Group<select name="group" data-search><option value="">Choose group</option>{% for g in groups %}<option value="{{ g.pk }}" {% if preset.target == 'group' and preset.pk == g.pk %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></label>
+<div data-for="roster"><small>From the last applied CSV per person. All selected fields must match.</small>
+{% for k,values in attributes %}<label>{{ k|title }}<select name="{{ k }}"><option value="">Any {{ k }}</option>{% for v in values %}<option {% if k == 'division' and v == preset.filters.division or k == 'department' and v == preset.filters.department or k == 'designation' and v == preset.filters.designation %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endfor %}</div>
+<label data-for="group roster"><input type="checkbox" name="replace" value="yes" {% if preset.replace %}checked{% endif %}> Include people with individual policies</label>
+<small data-for="default">Only accounts without a saved loan or tool policy. This can replace inherited group access.</small>
+<small>Active non-staff accounts only. Limit 100 per review.</small></fieldset>
+<fieldset><legend>2 &nbsp; Tools</legend>
+<label>Decision<select name="effect" required><option value="">Select decision</option><option value="allow" {% if preset.effect == 'allow' %}selected{% endif %}>Allow selected tools only</option><option value="deny" {% if preset.effect == 'deny' %}selected{% endif %}>Deny all query tools</option></select></label>
+<div data-allow><label>Available tools<select name="tools" multiple data-search size="6">
+{% for n,t in tools.items %}<option value="{{ n }}" {% if n in preset.tools %}selected{% endif %}>{{ t.module|default:"General" }} · {{ t.display_name|default:n }} ({{ n }}) · {{ t.loan_access_mode }}</option>{% endfor %}</select></label>
+<small>UI tools require locations. Other tools use their own data policies. Apply these separately to different audiences.</small></div>
+</fieldset>
+<fieldset><legend>3 &nbsp; Data scope</legend>
+<label>Location level<select name="scope"><option value="none">No User Access branches</option>{% for key,items in locations %}<option value="{{ key }}" {% if preset.scope == key %}selected{% endif %}>{{ key|title }}</option>{% endfor %}</select></label>
+{% for key,items in locations %}<label data-level="{{ key }}">{{ key|title }} codes<select name="geo_{{ key }}" multiple data-search size="6">{% for code,label in items %}<option value="{{ code }}" {% if preset.scope == key and code in preset.codes %}selected{% endif %}>{{ code }} · {{ label }}</option>{% endfor %}</select></label>{% endfor %}
+<small>Selected locations expand to active branches at preview. Confirm the list before applying.</small></fieldset></div>
+<label>Reason or template name<input name="reason" value="{{ reason }}" minlength="8" maxlength="500" required></label>
+<button>Preview policy</button><button name="save" value="yes" class="secondary">Save template only</button>
+<small>Templates save the decision, tools and locations only. Loading a template requires choosing the audience again. Saving does not change access.</small>
+</form></section>
+<script defer src="{% static 'agentic_ai/policy_builder.js' %}"></script>

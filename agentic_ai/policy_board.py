@@ -17,6 +17,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
+from . import policy_builder as builder
 from .access_admin import policy_state, record_event, tool_policy_state
 from .mcp_gateway import _authorized_names
 from .models import AgentTool, LoanBranch, LoanAccessPolicy, UserToolAccess, LoanAccessEvent
@@ -61,10 +62,16 @@ def inventory():
 
 
 def plan(data, actor):
+    if 'builder' in data:
+        tools = inventory()
+        users, label, names, codes = builder.resolve(data['builder'], tools)
+        return build_changes([(u, {'username':u.username, 'audience':label}, names, codes)
+                              for u in users], actor, tools)
+
     people = parse(data['people'], PERSON)
     rules = parse(data['rules'], RULE)
     tools = inventory()
-    branches = {b.code: b for b in LoanBranch.objects.active_hierarchy(require_complete=False)}
+    branches = {b.code: b for b in builder.directory()}
     names = [p['username'] for p in people]
     if len(set(names)) != len(names) or any(not all(p.values()) for p in people):
         raise ValueError('Complete every roster field and use each username once.')
@@ -84,6 +91,22 @@ def plan(data, actor):
         rule = rules[matches[0]]
         selected = selection(rule['tools'], tools)
         codes = selection(rule['branches'], branches)
+        changes.append((u, p, selected, codes))
+    if len(used) != len(rules):
+        raise ValueError('Remove unused rules. Every rule must match a roster entry.')
+    return build_changes(changes, actor, tools)
+
+
+def build_changes(assignments, actor, tools):
+    changes = []
+    branches = {b.code:b for b in builder.directory()}
+    locked = {u.pk:u for u in builder.accounts().select_for_update().filter(
+        pk__in=[item[0].pk for item in assignments]).order_by('pk')}
+    for subject, p, selected, codes in assignments:
+        u = locked.get(subject.pk)
+        name = p['username']
+        if not u or u.username != name or u.pk == actor.pk or set(codes)-branches.keys():
+            raise ValueError('Directory changed. Preview again.')
         if codes and (not selected or any(tools[n].loan_access_mode != 'UI' for n in selected)):
             raise ValueError(f'{name} needs only User Access (UI) tools for branch limits.')
         if any(tools[n].loan_access_mode == 'UI' for n in selected) and not codes:
@@ -99,16 +122,19 @@ def plan(data, actor):
                      tool_config=[(tools[n].pk, tools[n].module_id, tools[n].loan_access_mode,
                                    tools[n].semantic_policy, tools[n].requires_loan_scope) for n in selected],
                      branch_ids=[branches[c].pk for c in codes])
-        review = dict(person=p, uid=u.pk, before=before, current=sorted(_authorized_names(u)), after=after)
+        review = dict(versions=[str(x.updated_at) if x else None for x in (loan,direct)], person=p, uid=u.pk, before=before, current=sorted(_authorized_names(u)), after=after)
         changes.append((review, u, expiry))
-    if len(used) != len(rules):
-        raise ValueError('Remove unused rules. Every rule must match a roster entry.')
     return changes
 
 
 @transaction.atomic
 def process(actor, data, expected=None):
     changes = plan(data, actor)
+    if 'builder' in data:
+        spec = data['builder']
+        if spec['target']=='default' or (spec['target']!='user' and not spec['replace']):
+            if any(any(v is not None for v in review['versions']) for review,_,_ in changes):
+                raise ValueError('An individual policy was added. Preview again.')
     rows = [c[0] for c in changes]
     digest = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
     if expected is None:
@@ -125,6 +151,10 @@ def process(actor, data, expected=None):
         direct.tools.set([t[0] for t in after['tool_config']])
         state = policy_state(loan)
         state.update(tool_access=tool_policy_state(u.pk), roster=review['person'])
+        if 'builder' in data:
+            state['assignment'] = data['builder']
+            record_event(actor, u, 'board_policy', data['reason'], review['before'], state)
+            continue
         record_event(actor, u, 'roster_policy', data['reason'], review['before'], state)
 
 
@@ -137,6 +167,12 @@ def policy_board(request):
             ['agentic_ai.manage_loan_access', 'agentic_ai.view_usertoolaccess']))):
         raise PermissionDenied
     ctx = {}
+    if actor.is_superuser:
+        ctx.update(builder.options())
+        if request.GET.get('reuse','').isdigit() and len(request.GET['reuse']) <= 18:
+            preset = LoanAccessEvent.objects.filter(action='board_template',pk=int(request.GET['reuse'])).first()
+            if preset:
+                ctx['preset'] = preset.after['policy']
     if request.method == 'POST':
         if not actor.is_superuser:
             raise PermissionDenied
@@ -150,7 +186,17 @@ def policy_board(request):
             data = {'reason': request.POST.get('reason', '').strip()}
             if not 8 <= len(data['reason']) <= 500:
                 raise ValueError('Enter an approval reason of 8–500 characters.')
-            for key in ('people', 'rules'):
+            if 'target' in request.POST:
+                data['builder'] = builder.read_form(request.POST)
+                ctx['preset'] = data['builder']
+                if request.POST.get('save') == 'yes':
+                    builder.validate_access(data['builder'], inventory())
+                    template = dict(data['builder'], target='user', replace=False)
+                    template.pop('filters', None)
+                    template.pop('pk', None)
+                    record_event(actor, None, 'board_template', data['reason'], {}, {'policy':template})
+                    return HttpResponseRedirect(request.path + '#builder')
+            for key in (() if 'builder' in data else ('people', 'rules')):
                 upload = request.FILES.get(key)
                 if not upload or upload.size > 65536:
                     raise ValueError('Select both UTF-8 CSV files, up to 64 KB each.')

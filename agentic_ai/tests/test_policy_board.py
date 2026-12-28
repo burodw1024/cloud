@@ -60,3 +60,63 @@ class BoardTests(TestCase):
         self.assertEqual(board._authorized_names(self.user), set())
         self.assertEqual(self.user.loan_access_policy.mode, 'NONE')
         self.assertContains(self.client.get(self.url), 'Last import')
+
+    def builder_preview(self, **fields):
+        self.client.force_login(self.root)
+        data = dict(target='user', user=self.user.pk, effect='allow', scope='branch',
+                    geo_branch='001', tools='audit', reason='Approved by admin')
+        response = self.client.post(self.url, dict(data, **fields))
+        self.assertContains(response, 'Apply 1 replacements')
+        return response.context['ticket']
+
+    def test_group_membership_change(self):
+        from django.contrib.auth.models import Group
+        group = Group.objects.create(name='Audit')
+        self.user.groups.add(group)
+        token = self.builder_preview(target='group', group=group.pk)
+        User.objects.create_user('second').groups.add(group)
+        self.assertContains(self.client.post(self.url, {'ticket':token}), 'Access changed')
+        self.assertFalse(UserToolAccess.objects.exists())
+
+    def test_default_preserves_override_and_excludes_staff(self):
+        other = User.objects.create_user('exception')
+        UserToolAccess.objects.create(user=other)
+        User.objects.create_user('staff', is_staff=True)
+        token = self.builder_preview(target='default')
+        self.assertEqual(self.client.post(self.url, {'ticket':token}).status_code, 302)
+        self.assertEqual(board._authorized_names(self.user), {'audit'})
+        self.assertEqual(board._authorized_names(other), set())
+        self.assertEqual(UserToolAccess.objects.count(), 2)
+
+    def test_division_expansion_and_deny(self):
+        from agentic_ai.models import LoanDivision
+        LoanDivision.objects.create(code='D1',name='Division')
+        LoanZone.objects.update(division_code='D1')
+        LoanBranch.objects.create(code='002',zone=LoanZone.objects.get())
+        token = self.builder_preview(scope='division',geo_division='D1')
+        self.client.post(self.url, {'ticket':token})
+        self.assertEqual(self.user.loan_access_policy.branches.count(),2)
+        token = self.builder_preview(scope='none',effect='deny',tools=[])
+        self.client.post(self.url, {'ticket':token})
+        self.assertEqual(board._authorized_names(self.user),set())
+        self.assertEqual(LoanAccessEvent.objects.filter(action='board_policy').count(),2)
+
+    def test_template_does_not_grant(self):
+        self.client.force_login(self.root)
+        response = self.client.post(self.url, dict(target='user',effect='allow',scope='branch',
+            geo_branch='001',tools='audit',reason='Audit template',save='yes'))
+        self.assertEqual(response.status_code,302)
+        template = LoanAccessEvent.objects.get(action='board_template')
+        self.assertContains(self.client.get(self.url, {'reuse':template.pk}), 'Audit template')
+        self.assertFalse(UserToolAccess.objects.exists())
+
+    def test_roster_selection_and_protected_override(self):
+        digest = signing.loads(board.process(self.root,self.data)[1],salt=board.SALT)[2]
+        board.process(self.root,self.data,digest)
+        self.client.force_login(self.root)
+        fields = dict(target='roster',department='Audit',effect='deny',scope='none',reason='Closed access')
+        self.assertContains(self.client.post(self.url,fields),'eligible accounts')
+        response = self.client.post(self.url,dict(fields,replace='yes'))
+        self.assertContains(response,'Apply 1 replacements')
+        self.client.post(self.url,{'ticket':response.context['ticket']})
+        self.assertEqual(board._authorized_names(self.user),set())
