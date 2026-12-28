@@ -1,0 +1,12 @@
+Paired prompt evaluation
+EN native [25, 9, 0, 0, 0, 0, 0, 0, 9, 0] 43 different plan 0
+EN retry [25, 25, 25, 0, 0, 0, 0, 0, 9, 0] 84 different plan 0
+cluster sensitivity EN native 14.0 21.2
+cluster sensitivity EN retry 32.0 35.6
+BN native [5, 1, 1, 0, 0, 0, 0, 0, 0, 0] 7 different plan 0
+BN retry [5, 1, 1, 0, 0, 0, 0, 0, 0, 0] 7 different plan 0
+cluster sensitivity BN native 0.8 5.6
+cluster sensitivity BN retry 0.8 5.6
+both exact 6
+route median/p95 ms 0.552 2.627
+retry median/p95 ms 0.705 3.1

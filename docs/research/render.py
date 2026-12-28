@@ -5,7 +5,7 @@ from reportlab.lib.colors import HexColor as C
 from pathlib import Path
 import re
 c=Canvas('BURO-study.pdf',pagesize=(595,842))
-c.setTitle('Governed natural language reporting in microfinance')
+c.setTitle('Wording and access in multilingual microfinance reporting')
 ink='#142E40'
 green='#006C65'
 def para(s,size=11.5,font='Times-Roman',color=ink):
@@ -15,7 +15,7 @@ pages=Path('paper.md').read_text().split('\n---\n')
 for i,page in enumerate(pages,1):
     c.setFillColor(C(green));c.setFont('Helvetica-Bold',9)
     c.drawString(50,803,'BURO BANGLADESH    /    RESEARCH')
-    c.drawRightString(545,803,'INTERNAL MANUSCRIPT     1.0')
+    c.drawRightString(545,803,'INTERNAL MANUSCRIPT     2.0')
     c.setStrokeColor(C('#B5CDCE'));c.line(50,791,545,791);c.line(50,51,545,51)
     c.setFont('Helvetica',9);c.drawString(50,34,'Enterprise analytics     /     Software case study');c.drawRightString(545,34,f'{i:02}    /    {len(pages):02}')
     lines=page.splitlines()
