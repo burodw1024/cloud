@@ -1,0 +1,20 @@
+default 39 unique operations
+original target 16 other 0 no plan 27 unchanged 16
+space target 16 other 0 no plan 27 unchanged 16
+please target 16 other 0 no plan 27 unchanged 16
+polite target 0 other 0 no plan 43 unchanged 0
+branch target 0 other 0 no plan 43 unchanged 0
+English [('employee_total', {'metric': 'employee_count', 'dimension': 'overall'}), ('employee_gender_summary', {'metric': 'employee_count', 'dimension': 'gender'}), ('employee_status_summary', {'metric': 'employee_count', 'dimension': 'employment_status'})]
+Bangla [('employee_total', {'metric': 'employee_count', 'dimension': 'overall'}), ('employee_gender_summary', {'metric': 'employee_count', 'dimension': 'gender'}), ('employee_status_summary', {'metric': 'employee_count', 'dimension': 'employment_status'})]
+Please  complete plan recovered 16 qualified plans returned 0
+Could you please  complete plan recovered 16 qualified plans returned 0
+extended 39 unique operations
+original target 43 other 0 no plan 0 unchanged 43
+space target 43 other 0 no plan 0 unchanged 43
+please target 16 other 0 no plan 27 unchanged 16
+polite target 0 other 0 no plan 43 unchanged 0
+branch target 0 other 0 no plan 43 unchanged 0
+English [('employee_total', {'metric': 'employee_count', 'dimension': 'overall'}), ('employee_gender_summary', {'metric': 'employee_count', 'dimension': 'gender'}), ('employee_status_summary', {'metric': 'employee_count', 'dimension': 'employment_status'})]
+Bangla [('employee_total', {'metric': 'employee_count', 'dimension': 'overall'}), ('employee_gender_summary', {'metric': 'employee_count', 'dimension': 'gender'}), ('employee_status_summary', {'metric': 'employee_count', 'dimension': 'employment_status'})]
+Please  complete plan recovered 43 qualified plans returned 0
+Could you please  complete plan recovered 43 qualified plans returned 0
