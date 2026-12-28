@@ -1,0 +1,109 @@
+Module,Topic,Question,Synthetic check,Sample output or error
+HR,employee_total,How many employees are there?,PASS,"Employees across all statuses — {""Employees"": 1}"
+HR,employee_total,মোট কর্মী কতজন?,PASS,"সব অবস্থার মোট কর্মী — {""কর্মী সংখ্যা"": 1}"
+HR,employee_gender_summary,Employee count by gender,PASS,"Gender — groups may overlap — {""Gender"": ""Female"", ""Employees"": 1}"
+HR,employee_gender_summary,লিঙ্গভিত্তিক কর্মী সংখ্যা কত,PASS,"লিঙ্গ — দলগুলোর মধ্যে একই কর্মী থাকতে পারে — {""লিঙ্গ"": ""Female"", ""কর্মী সংখ্যা"": 1}"
+HR,employee_status_summary,Employee count by employment status,PASS,"Employment status — groups may overlap — {""Employment status"": ""Regular"", ""Employees"": 1}"
+HR,employee_status_summary,চাকরির অবস্থা অনুযায়ী কর্মী সংখ্যা কত,PASS,"চাকরির অবস্থা — দলগুলোর মধ্যে একই কর্মী থাকতে পারে — {""চাকরির অবস্থা"": ""Regular"", ""কর্মী সংখ্যা"": 1}"
+HR,employee_branch_summary,Employee count by branch,PASS,"Employees by branch — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_branch_summary,Count employees by branch,PASS,"Employees by branch — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_department_summary,Employee count by department,PASS,"Employees by department — {""DEPARTMENT"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_department_summary,Count employees by department,PASS,"Employees by department — {""DEPARTMENT"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_designation_summary,Employee count by designation,PASS,"Employees by designation — {""DESIGNATIONNAME"": ""Manager"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_designation_summary,Count employees by designation,PASS,"Employees by designation — {""DESIGNATIONNAME"": ""Manager"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_average_salary,Average salary,PASS,"Average salary — {""PERIOD"": ""Sample"", ""CURRENCY"": ""Sample"", ""BASIS"": ""Sample"", ""AVERAGE_SALARY"": ""1""}"
+HR,employee_average_salary,What is the average salary,PASS,"Average salary — {""PERIOD"": ""Sample"", ""CURRENCY"": ""Sample"", ""BASIS"": ""Sample"", ""AVERAGE_SALARY"": ""1""}"
+HR,employee_monthly_joinings,Monthly joining trends,PASS,"Monthly joining trends — {""MONTH"": ""2025-04"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_monthly_joinings,Monthly employee hiring trends,PASS,"Monthly joining trends — {""MONTH"": ""2025-04"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_turnover_rate,Employee turnover rate,PASS,"Employee turnover (%) — {""PERIOD"": ""Sample"", ""BASIS"": ""Sample"", ""TURNOVER_PERCENT"": ""1""}"
+HR,employee_turnover_rate,What is the employee turnover rate,PASS,"Employee turnover (%) — {""PERIOD"": ""Sample"", ""BASIS"": ""Sample"", ""TURNOVER_PERCENT"": ""1""}"
+HR,employee_active_female_branch,Active female employees by branch,PASS,"Active female employees by branch — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_active_female_branch,Regular female employees by branch,PASS,"Active female employees by branch — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_joining_count,Employees joining between 2025-01-01 and 2025-12-31,PASS,"Employees joining in the inclusive date range · 2025-01-01 – 2025-12-31 — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_joining_count,Employees joining between 2025-04-01 and 2025-06-30,PASS,"Employees joining in the inclusive date range · 2025-04-01 – 2025-06-30 — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_qualification_summary,Employee education qualifications,PASS,"Employees by qualification (groups may overlap) — {""QUALIFICATION"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_qualification_summary,Count employees by qualification,PASS,"Employees by qualification (groups may overlap) — {""QUALIFICATION"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_by_id,Show employee ID 1001,PASS,"employee by id — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample""}"
+HR,employee_by_id,Show me the details of employee ID 1001,PASS,"employee by id — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample""}"
+HR,employee_by_code,Show employee code EMP001,PASS,"employee by code — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample""}"
+HR,employee_by_code,Show me the employee details for code EMP001,PASS,"employee by code — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample""}"
+HR,employee_search_by_name,Find all employees whose names contain Rahman.,PASS,"employee search by name — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_search_by_name,Find employees whose names contain Rahman,PASS,"employee search by name — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_workspace_summary,Employee count by workspace,PASS,"employee workspace summary — {""EMP_WORKSPACE"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_workspace_summary,Show me the employee count by workspace,PASS,"employee workspace summary — {""EMP_WORKSPACE"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_by_branch,List employees at site 101,PASS,"employee by branch — {""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_by_branch,List all employees working at branch site code 101,PASS,"employee by branch — {""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_by_designation,List employees with designation Manager,PASS,"employee by designation — {""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_by_designation,Show me all employees who are Managers,PASS,"employee by designation — {""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular""}"
+HR,employee_count_by_branch,Count employees at site 101,PASS,"employee count by branch — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_count_by_branch,How many employees work at branch site code 101,PASS,"employee count by branch — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_count_by_designation,Count employees with designation Manager,PASS,"employee count by designation — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_count_by_designation,How many employees have the designation Manager,PASS,"employee count by designation — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_branch_gender_summary,Employee count by branch and gender,PASS,"employee branch gender summary — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""GENDER"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_branch_gender_summary,Show me the gender-wise employee count for each branch,PASS,"employee branch gender summary — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""GENDER"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_designation_gender_summary,Employee count by designation and gender,PASS,"employee designation gender summary — {""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_designation_gender_summary,How many employees of each gender are there in each designation,PASS,"employee designation gender summary — {""DESIGNATIONNAME"": ""Manager"", ""GENDER"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_branch_status_summary,Employee count by branch and employment status,PASS,"employee branch status summary — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""EMPSTATUS"": ""Regular"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_branch_status_summary,Show me the employment status breakdown for each branch,PASS,"employee branch status summary — {""SITECODE"": ""101"", ""BRANCH"": ""Sample"", ""EMPSTATUS"": ""Regular"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_filtered_count,Count Regular Managers at site 101,PASS,"employee filtered count — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_filtered_count,How many Regular employees with the designation Manager work at site code 101,PASS,"employee filtered count — {""TOTAL_EMPLOYEES"": 1}"
+HR,employee_type_list,List employee types,PASS,"employee type list — {""EMPLOYEETYPEID"": ""Sample"", ""EMPLOYEETYPE"": ""Sample"", ""TYPEDETAILS"": ""Sample"", ""SERVICEYEAREXCLUDED"": ""Sample""}"
+HR,employee_type_list,What employee types are available in the organization,PASS,"employee type list — {""EMPLOYEETYPEID"": ""Sample"", ""EMPLOYEETYPE"": ""Sample"", ""TYPEDETAILS"": ""Sample"", ""SERVICEYEAREXCLUDED"": ""Sample""}"
+HR,employee_profile_count,How many employees have profiles?,PASS,"employee profile count — {""TOTAL_PROFILES"": 1}"
+HR,employee_profile_count,How many employees have profile records,PASS,"employee profile count — {""TOTAL_PROFILES"": 1}"
+HR,employee_missing_profile,How many employees have no profile?,PASS,"employee missing profile — {""MISSING_PROFILES"": 1}"
+HR,employee_missing_profile,How many employees are missing their profile records,PASS,"employee missing profile — {""MISSING_PROFILES"": 1}"
+HR,employee_event_summary,Count events and employees with events,PASS,"employee event summary — {""TOTAL_EVENTS"": 1, ""EMPLOYEES_WITH_EVENTS"": 1}"
+HR,employee_event_summary,"How many employee events are recorded, and how many employees have events",PASS,"employee event summary — {""TOTAL_EVENTS"": 1, ""EMPLOYEES_WITH_EVENTS"": 1}"
+HR,employee_event_count,Count events for employee ID 1001,PASS,"employee event count — {""EVENT_COUNT"": 1}"
+HR,employee_event_count,How many events are recorded for employee ID 1001,PASS,"employee event count — {""EVENT_COUNT"": 1}"
+HR,employee_education_summary,Count education records and employees with education,PASS,"employee education summary — {""TOTAL_EDUCATION_RECORDS"": 1, ""EMPLOYEES_WITH_EDUCATION"": 1}"
+HR,employee_education_summary,"How many education records are available, and how many employees have education records",PASS,"employee education summary — {""TOTAL_EDUCATION_RECORDS"": 1, ""EMPLOYEES_WITH_EDUCATION"": 1}"
+HR,employee_education_count,Count education records for employee ID 1001,PASS,"employee education count — {""EDUCATION_COUNT"": 1}"
+HR,employee_education_count,How many education records does employee ID 1001 have,PASS,"employee education count — {""EDUCATION_COUNT"": 1}"
+HR,employee_missing_education,Count employees without education records,PASS,"employee missing education — {""MISSING_EDUCATION"": 1}"
+HR,employee_missing_education,How many employees have no education records,PASS,"employee missing education — {""MISSING_EDUCATION"": 1}"
+HR,branch_total,How many branches are there?,PASS,"branch total — {""TOTAL_BRANCHES"": 1}"
+HR,branch_total,How many branches does the organization have,PASS,"branch total — {""TOTAL_BRANCHES"": 1}"
+HR,branch_hierarchy,"List the division, zone, area and branch hierarchy",PASS,"branch hierarchy — {""DIVISIONCODE"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""ZONECODE"": ""Sample"", ""ZONENAME"": ""Sample"", ""AREACODE"": ""Sample"", ""AREANAME"": ""Sample"", ""BRANCHCODE"": ""Sample"", ""BRANCHNAME"": ""Sample""}"
+HR,branch_hierarchy,"Show me the complete division, zone, area and branch hierarchy",PASS,"branch hierarchy — {""DIVISIONCODE"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""ZONECODE"": ""Sample"", ""ZONENAME"": ""Sample"", ""AREACODE"": ""Sample"", ""AREANAME"": ""Sample"", ""BRANCHCODE"": ""Sample"", ""BRANCHNAME"": ""Sample""}"
+HR,employee_division_summary,Employee count by division,PASS,"employee division summary — {""DIVISIONCODE"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_division_summary,How many employees work in each division,PASS,"employee division summary — {""DIVISIONCODE"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_zone_summary,Employee count by zone,PASS,"employee zone summary — {""DIVISIONNAME"": ""Sample"", ""ZONECODE"": ""Sample"", ""ZONENAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_zone_summary,Show me the employee count for each zone,PASS,"employee zone summary — {""DIVISIONNAME"": ""Sample"", ""ZONECODE"": ""Sample"", ""ZONENAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_area_summary,Employee count by area,PASS,"employee area summary — {""AREACODE"": ""Sample"", ""AREANAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_area_summary,How many employees are there in each area,PASS,"employee area summary — {""AREACODE"": ""Sample"", ""AREANAME"": ""Sample"", ""TOTAL_EMPLOYEES"": 1}"
+HR,employee_full_details,Show full profile and education and event counts for EMP001,PASS,"employee full details — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample"", ""BRANCHNAME"": ""Sample"", ""AREANAME"": ""Sample"", ""ZONENAME"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""PROFILE_AVAILABLE"": ""Sample"", ""EVENT_COUNT"": 1, ""EDUCATION_COUNT"": 1}"
+HR,employee_full_details,"Show me the complete details of employee code EMP001, including branch hierarchy, profile availability, events and education counts",PASS,"employee full details — {""EMPLOYEEID"": ""1001"", ""EMPLOYEECODE"": ""EMP001"", ""EMPLOYEENAME"": ""Rahman"", ""DESIGNATIONNAME"": ""Manager"", ""BRANCH"": ""Sample"", ""SITECODE"": ""101"", ""EMPSTATUS"": ""Regular"", ""EMP_WORKSPACE"": ""Sample"", ""BRANCHNAME"": ""Sample"", ""AREANAME"": ""Sample"", ""ZONENAME"": ""Sample"", ""DIVISIONNAME"": ""Sample"", ""PROFILE_AVAILABLE"": ""Sample"", ""EVENT_COUNT"": 1, ""EDUCATION_COUNT"": 1}"
+HR,hr_dashboard,Show the HR dashboard totals,PASS,"hr dashboard — {""TOTAL_EMPLOYEES"": 1, ""TOTAL_EMPLOYEE_DETAILS"": 1, ""TOTAL_PROFILES"": 1, ""TOTAL_SITES"": 1, ""TOTAL_DESIGNATIONS"": 1, ""TOTAL_EVENTS"": 1, ""EMPLOYEES_WITH_EDUCATION"": 1, ""TOTAL_EMPLOYEE_TYPES"": 1, ""TOTAL_BRANCHES"": 1}"
+HR,hr_dashboard,Show me the complete HR dashboard with all available summary statistics,PASS,"hr dashboard — {""TOTAL_EMPLOYEES"": 1, ""TOTAL_EMPLOYEE_DETAILS"": 1, ""TOTAL_PROFILES"": 1, ""TOTAL_SITES"": 1, ""TOTAL_DESIGNATIONS"": 1, ""TOTAL_EVENTS"": 1, ""EMPLOYEES_WITH_EDUCATION"": 1, ""TOTAL_EMPLOYEE_TYPES"": 1, ""TOTAL_BRANCHES"": 1}"
+Loans,LOAN,Top 3 loans by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,MEMBER,Top 3 members by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,BRANCH,Top 3 branches by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,ZONE,Top 3 zones by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,AREA,Top 3 areas by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,DIVISION,Top 3 divisions by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,PRODUCT,Top 3 products by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Loans,EMPLOYEE,Top 3 employees by overdue amount as of 2025-01-01,PASS,Sample rank 1 · overdue 120
+Savings,period-summary,"Show savings deposits, withdrawals and net change by product for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,branch-summary,"Show savings deposits, withdrawals and net change by branch for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-summary,"Show savings deposits, withdrawals and net change by zone for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-branches,"Show savings deposits, withdrawals and net change by branch in zone 07 for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,branch-product-summary,"Show savings deposits, withdrawals and net change by branch and product for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-product-summary,"Show savings deposits, withdrawals and net change by zone and product for branch 0253 from 2025-01-01 to 2025-02-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Branch activity,activity,Show branch activity for branch 0253 from 2025-01-01 to 2025-02-01 exclusive,PASS,Branch 0253 · deposit 50 · withdrawal 50
+Loans,LOAN,Top 5 loans by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,MEMBER,Top 5 members by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,BRANCH,Top 5 branches by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,ZONE,Top 5 zones by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,AREA,Top 5 areas by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,DIVISION,Top 5 divisions by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,PRODUCT,Top 5 products by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Loans,EMPLOYEE,Top 5 employees by overdue amount as of 2025-02-01,PASS,Sample rank 1 · overdue 120
+Savings,period-summary,"Show savings deposits, withdrawals and net change by product for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,branch-summary,"Show savings deposits, withdrawals and net change by branch for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-summary,"Show savings deposits, withdrawals and net change by zone for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-branches,"Show savings deposits, withdrawals and net change by branch in zone 07 for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,branch-product-summary,"Show savings deposits, withdrawals and net change by branch and product for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Savings,zone-product-summary,"Show savings deposits, withdrawals and net change by zone and product for branch 0253 from 2025-02-01 to 2025-03-01 exclusive",PASS,Deposits 100 · withdrawals 20 · net 80
+Branch activity,activity,Show branch activity for branch 0253 from 2025-02-01 to 2025-03-01 exclusive,PASS,Branch 0253 · deposit 50 · withdrawal 50
