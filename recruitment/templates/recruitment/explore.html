@@ -1,0 +1,37 @@
+<article id="explore">
+<h2>Ask Agentic</h2>
+<p>Search this vacancy’s saved excerpts by skill. Every listed term must appear. This search cannot verify dates, years of experience or exclusions.</p>
+<form method="post" action="#explore">{% csrf_token %}
+<input type="hidden" name="action" value="search">
+{% if terms %}
+<p>You asked “{{ query }}”</p>
+<p>Found {{ applications|length }} CV{{ applications|length|pluralize }} mentioning all of
+{% for term in terms %}<input type="hidden" name="term" value="{{ term }}"><span class="badge">{{ term }}</span> {% endfor %}</p>
+{% endif %}
+<label>{% if terms %}Narrow these results{% else %}Find candidates{% endif %}
+<input name="query" maxlength="300" required placeholder="{% if terms %}Who also worked with Kafka?{% else %}Show candidates with SQL and Airflow{% endif %}"></label>
+<button>Search excerpts</button>
+{% if terms %}<a href="{% url 'agentic_ai:vacancy' job.pk %}#explore">Reset search</a>{% endif %}
+</form>
+</article>
+{% if selected %}
+<article id="comparison">
+<h2>Compare evidence</h2>
+<p>Verify the original documents before making decisions.</p>
+<div style="overflow-x:auto">
+<table><thead><tr><th>Requirement</th>
+{% for app in selected %}<th><a href="#cv-{{ app.pk }}">CV-{{ app.pk }} · {{ app.filename }}</a></th>{% endfor %}
+</tr></thead><tbody>
+{% for criterion, rows in comparison %}
+<tr><th scope="row">{{ criterion }}</th>
+{% for row in rows %}<td>{% for source, excerpt in row.passages %}
+<small>{{ source }}</small><p>{{ excerpt }}</p>
+{% empty %}No saved passage{% endfor %}</td>{% endfor %}
+</tr>{% endfor %}
+</tbody></table></div>
+</article>
+{% endif %}
+<form id="compare" method="post" action="#comparison">{% csrf_token %}
+<input type="hidden" name="action" value="compare">
+<button>Compare selected CVs</button> <small>Choose 2–4 applications below</small>
+</form>

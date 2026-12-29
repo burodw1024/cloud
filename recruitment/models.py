@@ -17,6 +17,7 @@ class Application(models.Model):
     filename = models.CharField(max_length=255)
     digest = models.CharField(max_length=64)
     evidence = models.JSONField()
+    analysis = models.JSONField(default=dict, blank=True)
     method = models.CharField(max_length=100)
     created = models.DateTimeField(auto_now_add=True)
 

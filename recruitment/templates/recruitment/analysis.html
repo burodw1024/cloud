@@ -1,0 +1,17 @@
+<form method="post" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Preparing review…'">
+{% csrf_token %}<input type="hidden" name="action" value="analyze">
+<input type="hidden" name="application" value="{{ app.pk }}">
+<button>{% if app.analysis %}Refresh analysis and questions{% else %}Analyze CV and draft interview questions{% endif %}</button>
+</form>
+{% if app.analysis %}
+<div class="grid">
+<section><h3>Evidence by category</h3>
+{% for fact in app.analysis.facts %}
+<blockquote><small>{{ fact.section }} · {{ fact.source }}</small><br>{{ fact.quote }}</blockquote>
+{% empty %}<p>No verified Qwen quotes returned. Check the saved passages manually.</p>{% endfor %}
+</section>
+<section><h3>Interview guide</h3>
+<small>{% if app.analysis.generated %}Qwen draft with requirement prompts as needed{% else %}Template questions · no model questions returned{% endif %}. Check relevance before use.</small>
+<ol>{% for question in app.analysis.questions %}<li><strong>{{ question.criterion }}</strong><p>{{ question.text }}</p></li>{% endfor %}</ol>
+</section></div>
+{% endif %}

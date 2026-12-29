@@ -71,3 +71,69 @@ class ScreeningTests(TestCase):
             self.assertEqual(screen(*args)[1][0]['passages'][0][0], 'second')
             post.side_effect = requests.Timeout
             self.assertIn('fallback', screen(*args)[0])
+
+    def candidate(self, text, job=None):
+        return (job or self.job).applications.create(
+            filename=text + '.pdf', digest=text, method='Keyword search',
+            evidence=[{'criterion': criterion, 'passages': [['Page 1', text]]}
+                      for criterion in self.job.requirements])
+
+    def test_search_followup_comparison_and_scope(self):
+        a = self.candidate('Python Kafka')
+        b = self.candidate('Python SQL')
+        other = Vacancy.objects.create(owner=self.user, title='Other', requirements=['Kafka'])
+        c = self.candidate('Secret Python', other)
+        result = self.client.post(self.url, {'action': 'search', 'query': 'Find candidates with Python'})
+        self.assertContains(result, b.filename)
+        self.assertNotContains(result, c.filename)
+        result = self.client.post(self.url, {'action': 'search', 'term': ['Python'],
+                                            'query': 'Who also worked with Kafka?'})
+        self.assertContains(result, a.filename)
+        self.assertNotContains(result, b.filename)
+        result = self.client.post(self.url, {'action': 'compare', 'selected': [a.pk, b.pk]})
+        self.assertContains(result, 'Compare evidence')
+        self.assertContains(result, '<td>', count=4)
+        for data in [{'action': 'compare', 'selected': [a.pk, c.pk]},
+                     {'action': 'analyze', 'application': c.pk}]:
+            self.assertIn(self.client.post(self.url, data).status_code, [400, 404])
+
+    def test_metrics_use_current_decision(self):
+        a = self.candidate('Python')
+        self.candidate('SQL')
+        for state in ['Hold', 'Reopen', 'Shortlist']:
+            a.reviews.create(reviewer=self.user, decision=state, note='test')
+        for url in [self.root, self.url]:
+            self.assertEqual(self.client.get(url).context['metrics'], {
+                'Applications': 2, 'Shortlisted': 1, 'Pending': 1, 'On hold': 0, 'Declined': 0})
+
+    @patch('recruitment.assistant.requests.post')
+    def test_analysis_requires_verbatim_evidence(self, post):
+        import json
+        app = self.candidate('Python and SQL')
+        post.return_value.json.return_value = {'message': {'content': json.dumps({
+            'facts': [{'section': 'Skills', 'passage': 0, 'quote': v} for v in ['Python', 'Oracle']],
+            'questions': [{'requirement': 1, 'text': 'How do you test Python pipelines?'}]})}}
+        data = {'action': 'analyze', 'application': app.pk}
+        with patch.dict('os.environ', RECRUITMENT_OLLAMA_URL='http://ollama:11434'):
+            self.client.post(self.url, data)
+        app.refresh_from_db()
+        self.assertEqual([f['quote'] for f in app.analysis['facts']], ['Python'])
+        self.assertContains(self.client.get(self.url), 'How do you test Python pipelines?')
+        self.assertFalse(app.reviews.exists())
+        self.client.post(self.url, data)
+        self.assertContains(self.client.get(self.url), 'Previous analysis retained')
+        self.assertContains(self.client.get(self.url), 'How do you test Python pipelines?')
+        other = self.candidate('SQL')
+        self.client.post(self.url, dict(data, application=other.pk))
+        self.assertContains(self.client.get(self.url), 'Template questions')
+
+    @patch('recruitment.screen.requests.post')
+    def test_rerank_and_timeout(self, post):
+        args = (['SQL'], [('one', 'SQL'), ('two', 'database')])
+        with patch.dict('os.environ', RECRUITMENT_RERANK_URL='http://tei'):
+            post.return_value.json.return_value = [{'index': 0, 'score': 0}, {'index': 1, 'score': 1}]
+            self.assertEqual(screen(*args)[1][0]['passages'][0][0], 'two')
+            post.side_effect = requests.Timeout
+            row = screen(*args)[1][0]
+            self.assertEqual(row['stage'], 'Reranker unavailable')
+            self.assertEqual(len(row['passages']), 1)

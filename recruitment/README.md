@@ -33,3 +33,37 @@ There is no automatic retention schedule.
 
 Run tests with
 `python manage.py test recruitment --settings=agentic_ai.tests.settings`.
+
+## Advanced review
+
+Apply migration 0002 with `python manage.py migrate`. Existing reviews are
+preserved. The dashboard shows current decisions across your vacancies and
+for each vacancy. Pending includes reopened applications. Select two to
+four CVs within one vacancy to compare their excerpts by requirement.
+
+**Ask Agentic** lives inside a vacancy to keep HR searches separate from
+general chat and shared reports. Ask “Find candidates with SQL”, then
+“Who also used Airflow?”. Each follow-up adds literal terms. Reset to
+start over. Search checks saved passages only, so a missing keyword can
+reflect incomplete retrieval. It cannot evaluate years, negation or OR logic.
+
+**Analyze CV and draft interview questions** sends saved passages and
+requirements to the configured Ollama /api/chat endpoint on demand. The
+default RECRUITMENT_CHAT_MODEL is qwen3.5:9b. The same endpoint interprets
+search queries without receiving applicant records for that task. Check
+your Ollama version supports JSON output and think=false. Only quotes
+verified against their source excerpt are accepted. Category labels and
+questions are model suggestions requiring review. Templates fill missing
+questions. With no endpoint, search uses local tokens and interview guides
+use templates. Analysis is saved with the application and removed on
+vacancy deletion. Allow for synchronous inference timeouts on your proxy.
+
+**Optional BGE reranking** requires a trusted internal Hugging Face Text
+Embeddings Inference server running BAAI/bge-reranker-v2-m3. Set
+RECRUITMENT_RERANK_URL to its base URL, without /rerank. A model listed by
+Ollama alone does not supply this API. When configured, new uploads send
+each requirement and up to eight retrieved passages to POST /rerank
+(query, texts). The response must be a list of index and score objects.
+The app reorders passages within a CV only. Timeout or invalid results
+preserve the original retrieval and display a fallback label. Old uploads
+are unchanged. Leave this setting empty to disable the extra service.

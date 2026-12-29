@@ -1,6 +1,7 @@
 """Retrieve source passages only. CV text is never an instruction or tool call."""
 import math
 import os
+import time
 import re
 from io import BytesIO
 from zipfile import ZipFile
@@ -74,6 +75,8 @@ def screen(criteria, chunks):
             method = 'BGE-M3 + keyword search'
         except (requests.RequestException, ValueError, KeyError, TypeError, OverflowError):
             method = 'Keyword fallback (Ollama unavailable)'
+    endpoint = os.getenv('RECRUITMENT_RERANK_URL')
+    deadline = time.monotonic() + 10
     rows = []
     for i, criterion in enumerate(criteria):
         terms = set(re.findall(r'[\w+#.-]+', criterion.casefold())) - {
@@ -85,8 +88,34 @@ def screen(criteria, chunks):
             score = len(overlap) / max(len(terms), 1)
             if vectors:
                 score += sum(a*b for a, b in zip(vectors[i], vectors[len(criteria)+j]))
-            if overlap or vectors:
+            if overlap or vectors or (endpoint and len(chunks) > 1):
                 hits.append((score, source, excerpt))
         hits.sort(key=lambda h: h[0], reverse=True)
-        rows.append({'criterion': criterion, 'passages': [h[1:] for h in hits[:2]]})
+        stage = ''
+        if endpoint and len(hits) > 1:
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ValueError
+                hits = rerank(endpoint, criterion, hits[:8], min(remaining, 4))
+                stage = 'BGE reranked'
+            except (requests.RequestException, KeyError, ValueError, TypeError, OverflowError):
+                stage = 'Reranker unavailable'
+                if not vectors:
+                    hits = [h for h in hits if h[0] > 0]
+        rows.append({'stage': stage, 'criterion': criterion, 'passages': [h[1:] for h in hits[:2]]})
     return method, rows
+
+
+def rerank(url, query, hits, timeout):
+    """Hugging Face Text Embeddings Inference /rerank, serving BGE reranker v2 M3."""
+    response = requests.post(url.rstrip('/') + '/rerank',
+                             json={'query': query, 'texts': [h[2] for h in hits]},
+                             timeout=timeout, allow_redirects=False)
+    response.raise_for_status()
+    scores = response.json()
+    if (not isinstance(scores, list) or len(scores) != len(hits)
+            or any(type(row['index']) is not int or not math.isfinite(row['score']) for row in scores)
+            or {row['index'] for row in scores} != set(range(len(hits)))):
+        raise ValueError
+    return [hits[row['index']] for row in sorted(scores, key=lambda row: -row['score'])]

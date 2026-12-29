@@ -21,6 +21,14 @@
 .recruit .badge{background:var(--mint);color:var(--green);padding:5px 10px;border-radius:18px;font-size:14px}
 .recruit .danger{background:#a33736}
 @media(max-width:720px){.recruit .grid{display:block}}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:22px 0}
+.metrics div{background:var(--surface);padding:16px;border:1px solid var(--line);border-radius:14px}
+.metrics strong{display:block;font-size:26px;margin-top:6px}
+.metrics div:first-child{border-bottom:3px solid var(--accent)}
+.recruit table{border-collapse:collapse;width:100%}
+.recruit th,.recruit td{padding:14px;vertical-align:top;text-align:left;border:1px solid var(--line);min-width:200px}
+.recruit th{background:var(--soft)}
+.recruit input[type=checkbox]{width:auto;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -30,6 +38,7 @@
 {% if not job %}
 <span class="badge">Recruitment · Private workspace</span>
 <h1>CV screening</h1>
+{% include "recruitment/metrics.html" %}
 <p>Define the requirements once, then review passages from each CV against the same criteria.</p>
 <div class="grid">
 <article>
@@ -50,6 +59,7 @@
 {% else %}
 <a href="{% url 'agentic_ai:recruitment' %}">← My vacancies</a>
 <h1>{{ job.title }}</h1>
+{% include "recruitment/metrics.html" %}
 <article>
 <div class="grid"><section><h2>Requirements</h2>
 <ol>{% for criterion in job.requirements %}<li>{{ criterion }}</li>{% endfor %}</ol>
@@ -63,15 +73,19 @@
 <a id="reload" hidden href="">Show updated results</a>
 </form></div>
 </article>
+{% if metrics.Applications %}{% include "recruitment/explore.html" %}{% endif %}
 <h2>Applications · {{ applications|length }}</h2>
 <p>Suggested passages may be unrelated or incomplete. Check the original CV before deciding. Missing evidence does not establish a lack of experience.</p>
 {% for app in applications %}
-<article>
+<article id="cv-{{ app.pk }}">
+<label style="float:right;margin:0"><input form="compare" type="checkbox" name="selected" value="{{ app.pk }}"> Compare</label>
 <span class="badge">{{ app.reviews.all.0.decision|default:"Awaiting review" }}</span>
 <h3>{{ app.filename }}</h3>
 <p>CV-{{ app.pk }} · {{ app.method }} · {{ app.created|date:"j M Y" }}</p>
+{% include "recruitment/analysis.html" %}
+<h3>Requirement evidence</h3>
 {% for row in app.evidence %}
-<details><summary>{{ row.criterion }}</summary>
+<details><summary>{{ row.criterion }}</summary>{% if row.stage %}<small>{{ row.stage }}</small>{% endif %}
 {% for source, excerpt in row.passages %}
 <blockquote><small>{{ source }}</small><br>{{ excerpt }}</blockquote>
 {% empty %}<p>No keyword match. Check the original CV.</p>{% endfor %}
@@ -88,7 +102,7 @@
 <label>Job-related reason<input name="note" required maxlength="500"></label><button>Save review</button>
 </form></details>
 </article>
-{% empty %}<p>No applications yet.</p>{% endfor %}
+{% empty %}<p>{% if terms %}No matching excerpts. Try fewer terms.{% else %}No applications yet.{% endif %}</p>{% endfor %}
 <details><summary>Delete vacancy and applicant data</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete">
 <label><input style="width:auto" type="checkbox" required> Permanently erase this vacancy, all excerpts and review history.</label>
