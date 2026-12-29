@@ -1,3 +1,4 @@
+from recruitment import views as hiring
 from django.urls import path
 from . import views
 from .bangla_summary import summary_api
@@ -19,6 +20,8 @@ from .services import services_page, check_whatsapp
 app_name = "agentic_ai"
 
 urlpatterns = [
+    path("recruitment/", hiring.board, name="recruitment"),
+    path("recruitment/<int:pk>/", hiring.vacancy, name="vacancy"),
     path("data-access/board/", policy_board, name="policy_board"),
     path('services/', services_page, name='services'),
     path('api/services/whatsapp/check/', check_whatsapp, name='whatsapp_service_check'),

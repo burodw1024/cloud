@@ -57,6 +57,7 @@ USE_X_FORWARDED_HOST = True
 
 INSTALLED_APPS = [
     'agentic_ai',
+    'recruitment',
     'openai_policy',
     'chat.apps.ChatConfig',
     'django.contrib.admin',

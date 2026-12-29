@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV screening · BURO Insight AI</title>
+{% include "agentic_ai/ui_head.html" %}
+<style>
+.recruit{max-width:1060px;margin:3rem auto;padding:0 20px;color:var(--ink);overflow-wrap:anywhere}
+.recruit h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em;margin:12px 0}
+.recruit p,.recruit small{color:var(--muted);line-height:1.6}
+.recruit article,.recruit .job{display:block;border:1px solid var(--line);background:var(--surface);padding:22px;margin:16px 0;border-radius:16px}
+.recruit a,.recruit summary{color:var(--accent);font-weight:650;cursor:pointer}
+.recruit label{display:block;font-weight:600;margin-top:16px}
+.recruit :is(input,textarea,select){background:var(--soft);color:inherit;width:100%;border:1px solid var(--line);padding:12px;border-radius:9px;margin:6px 0;font:inherit;box-sizing:border-box}
+.recruit button{margin-top:12px;border:0;border-radius:9px;background:#08746b;color:white;font-weight:600;padding:12px 20px;cursor:pointer}
+.recruit button:disabled{opacity:.6}
+.recruit details{padding:14px 0;border-top:1px solid var(--line)}
+.recruit blockquote{margin:12px 0;padding:12px 16px;background:var(--soft);border-left:3px solid var(--accent);line-height:1.6}
+.recruit .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.recruit .badge{background:var(--mint);color:var(--green);padding:5px 10px;border-radius:18px;font-size:14px}
+.recruit .danger{background:#a33736}
+@media(max-width:720px){.recruit .grid{display:block}}
+</style>
+</head>
+<body>
+{% include "agentic_ai/page_nav.html" %}
+<main class="recruit">
+{% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+{% if not job %}
+<span class="badge">Recruitment · Private workspace</span>
+<h1>CV screening</h1>
+<p>Define the requirements once, then review passages from each CV against the same criteria.</p>
+<div class="grid">
+<article>
+<h2>New vacancy</h2>
+<form method="post">{% csrf_token %}
+<label>Position<input required name="title" maxlength="160" placeholder="Senior Data Engineer" value="{{ request.POST.title }}"></label>
+<label>Job requirements<textarea required name="criteria" rows="7" placeholder="Build pipelines with Airflow&#10;Manage PostgreSQL in production">{{ request.POST.criteria }}</textarea></label>
+<small>One per line, up to 20. Use job-related criteria only. Requirements are fixed after creation.</small>
+<br><button>Create vacancy</button>
+</form>
+</article>
+<section><h2>My vacancies</h2>
+{% for item in jobs %}
+<a class="job" href="{% url 'agentic_ai:vacancy' item.pk %}">{{ item.title }} ↗<br>
+<small>{{ item.total }} CV{{ item.total|pluralize }} · {{ item.created|date:"j M Y" }}</small></a>
+{% empty %}<p>No vacancies yet. Create one to start reviewing CVs.</p>{% endfor %}
+</section></div>
+{% else %}
+<a href="{% url 'agentic_ai:recruitment' %}">← My vacancies</a>
+<h1>{{ job.title }}</h1>
+<article>
+<div class="grid"><section><h2>Requirements</h2>
+<ol>{% for criterion in job.requirements %}<li>{{ criterion }}</li>{% endfor %}</ol>
+</section>
+<form id="batch" method="post" enctype="multipart/form-data">{% csrf_token %}
+<label>Upload CVs<input type="file" name="cv" multiple required accept=".pdf,.docx"></label>
+<small>Up to 20 text PDFs or DOCX files per batch, 5 MB each. Only filenames, fingerprints, excerpts and reviews are retained for each CV.</small>
+<br><button id="start" disabled>Find relevant passages</button>
+<noscript>Enable JavaScript for batch uploads.</noscript>
+<ol id="progress" aria-live="polite"></ol>
+<a id="reload" hidden href="">Show updated results</a>
+</form></div>
+</article>
+<h2>Applications · {{ applications|length }}</h2>
+<p>Suggested passages may be unrelated or incomplete. Check the original CV before deciding. Missing evidence does not establish a lack of experience.</p>
+{% for app in applications %}
+<article>
+<span class="badge">{{ app.reviews.all.0.decision|default:"Awaiting review" }}</span>
+<h3>{{ app.filename }}</h3>
+<p>CV-{{ app.pk }} · {{ app.method }} · {{ app.created|date:"j M Y" }}</p>
+{% for row in app.evidence %}
+<details><summary>{{ row.criterion }}</summary>
+{% for source, excerpt in row.passages %}
+<blockquote><small>{{ source }}</small><br>{{ excerpt }}</blockquote>
+{% empty %}<p>No keyword match. Check the original CV.</p>{% endfor %}
+</details>
+{% endfor %}
+<details><summary>HR decision and history</summary>
+{% for review in app.reviews.all %}
+<p>{{ review.created }} · {{ review.reviewer }} · {{ review.decision }} — {{ review.note }}</p>
+{% endfor %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="action" value="review"><input type="hidden" name="application" value="{{ app.pk }}">
+<label>Decision<select required name="decision"><option value="">Choose a decision</option>
+{% for state in states %}<option>{{ state }}</option>{% endfor %}</select></label>
+<label>Job-related reason<input name="note" required maxlength="500"></label><button>Save review</button>
+</form></details>
+</article>
+{% empty %}<p>No applications yet.</p>{% endfor %}
+<details><summary>Delete vacancy and applicant data</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete">
+<label><input style="width:auto" type="checkbox" required> Permanently erase this vacancy, all excerpts and review history.</label>
+<button class="danger">Delete vacancy</button></form></details>
+<script>
+const batch = document.getElementById('batch');
+const startButton = document.getElementById('start');
+const progressList = document.getElementById('progress');
+startButton.disabled = false;
+batch.addEventListener('submit', async event => {
+  event.preventDefault();
+  const files = Array.from(batch.elements.cv.files);
+  progressList.replaceChildren();
+  if (files.length > 20) {
+    progressList.textContent = 'Choose at most 20 files.';
+    return;
+  }
+  startButton.disabled = true;
+  batch.elements.cv.disabled = true;
+  for (const file of files) {
+    const item = document.createElement('li');
+    progressList.append(item);
+    item.textContent = file.name + ' — processing…';
+    if (file.size > 5000000) {
+      item.textContent = file.name + ' — exceeds 5 MB.';
+      continue;
+    }
+    const data = new FormData(batch);
+    data.set('cv', file);
+    data.set('action', 'upload');
+    try {
+      const response = await fetch(location.pathname, {method:'POST', body:data});
+      const result = await response.json();
+      item.textContent = file.name + ' — ' + result.message;
+    } catch {
+      item.textContent = file.name + ' — request failed. Check results before retrying.';
+    }
+  }
+  document.getElementById('reload').hidden = false;
+  batch.elements.cv.disabled = false;
+  startButton.disabled = false;
+});
+</script>
+{% endif %}
+</main></body></html>

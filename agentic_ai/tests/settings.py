@@ -26,3 +26,4 @@ TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP
 INSTALLED_APPS += ["django.contrib.messages", "django.contrib.admin"]
 MIDDLEWARE.append("django.contrib.messages.middleware.MessageMiddleware")
 TEMPLATES[0]["OPTIONS"]["context_processors"].append("django.contrib.messages.context_processors.messages")
+INSTALLED_APPS += ["recruitment"]
